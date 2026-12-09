@@ -120,8 +120,8 @@ compartmentalise data access and case distribution.
 7. **Numbering and identity are per organization.**
    - Case numbers and laudo numbers run per organization. A case id carries the organization's
      acronym, for example `PCMG-2026.0001`.
-   - Staff numbers are unique per organization. Sign-in then needs the organization, chosen on the
-     sign-in page or taken from the address.
+   - Staff numbers are unique per organization. Sign-in needs no organization: users sign in with
+     their username (since 2026-12-09).
    - Usernames stay globally unique: they name the decider on every decision.
    - The laudo's header (institution, unit, letterhead) comes from the examiner's unit on the
      laudo's date, not from a constant (decided 2026-11-11, above).

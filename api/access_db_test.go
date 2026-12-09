@@ -301,8 +301,8 @@ func TestSetUserPassword(t *testing.T) {
 	reset := func(u auth.UserProfile, target auth.UserProfile, password string) int {
 		return call(&u, http.MethodPut, fmt.Sprintf("/api/admin/users/%d/password", target.ID), `{"password":"`+password+`"}`)
 	}
-	login := func(staffNumber, password string) int {
-		return call(nil, http.MethodPost, "/api/auth/login", `{"staff_number":"`+staffNumber+`","password":"`+password+`"}`)
+	login := func(username, password string) int {
+		return call(nil, http.MethodPost, "/api/auth/login", `{"username":"`+username+`","password":"`+password+`"}`)
 	}
 
 	for _, c := range []struct {
@@ -383,11 +383,11 @@ func TestUpdateUserProfile(t *testing.T) {
 			t.Errorf("%s: status %d, want %d", c.name, got, c.want)
 		}
 	}
-	got, err := repo.FindByStaffNumber(ctx, "12345")
+	p, err := repo.FindByID(ctx, imported.ID)
 	if err != nil {
-		t.Fatalf("the new staff number finds no one: %v", err)
+		t.Fatal(err)
 	}
-	if p := got.Profile; p.ID != imported.ID || p.FirstName != "Ana" || p.LastName != "" || p.JobTitle != "Perita" || p.Username != "imported" {
+	if p.StaffNumber != "12345" || p.FirstName != "Ana" || p.LastName != "" || p.JobTitle != "Perita" || p.Username != "imported" {
 		t.Errorf("profile %+v", p)
 	}
 }

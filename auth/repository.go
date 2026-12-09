@@ -75,8 +75,9 @@ func (r *Repository) CreateUser(ctx context.Context, params db.CreateUserParams)
 	return profileFrom(db.GetUserByIDRow(row)), nil
 }
 
-func (r *Repository) FindByStaffNumber(ctx context.Context, staffNumber string) (authenticatedUser, error) {
-	row, err := r.queries.GetUserByStaffNumber(ctx, staffNumber)
+// FindByUsername finds the account users sign in to. It lowercases and trims the username, as Create stores it.
+func (r *Repository) FindByUsername(ctx context.Context, username string) (authenticatedUser, error) {
+	row, err := r.queries.GetUserByUsername(ctx, strings.ToLower(strings.TrimSpace(username)))
 	if err != nil {
 		return authenticatedUser{}, err
 	}

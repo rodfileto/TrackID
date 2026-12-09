@@ -32,13 +32,13 @@ const sessionUserKey = "trackid.session.user";
 const localUserKey = "trackid.local.user";
 
 export async function login(
-  staff_number: string,
+  username: string,
   password: string,
   keepLoggedIn: boolean,
 ): Promise<UserProfile> {
   const response = await requestApi<LoginResponse>("/auth/login", {
     method: "POST",
-    body: JSON.stringify({ staff_number, password }),
+    body: JSON.stringify({ username, password }),
   });
 
   const tokenStorage = keepLoggedIn ? localStorage : sessionStorage;
@@ -217,7 +217,7 @@ export async function signInAgain(password: string): Promise<void> {
   const user = getStoredUser();
   if (!user) throw new Error("Not authenticated");
   const keepLoggedIn = sessionStorage.getItem(sessionTokenKey) === null;
-  await login(user.staff_number, password, keepLoggedIn);
+  await login(user.username, password, keepLoggedIn);
   const token = getToken();
   if (!token) throw new Error("Not authenticated");
   sessionChannel?.postMessage({ type: "renewed", token, userId: user.id } satisfies SessionMessage);

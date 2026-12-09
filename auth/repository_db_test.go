@@ -96,7 +96,7 @@ func TestSelfService(t *testing.T) {
 	if err := repo.ChangePassword(ctx, user.ID, "first-password", "second-password"); err != nil {
 		t.Fatal(err)
 	}
-	stored, err := repo.FindByStaffNumber(ctx, "123")
+	stored, err := repo.FindByUsername(ctx, " Ana ")
 	if err != nil {
 		t.Fatal(err)
 	}

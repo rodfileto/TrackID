@@ -3,10 +3,10 @@ INSERT INTO users (first_name, last_name, staff_number, job_title, username, ema
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING id, first_name, last_name, staff_number, job_title, username, email, account_role, examines_fingerprint, examines_facial, intelligence_analyst, coordinator, is_active, avatar_updated_at;
 
--- name: GetUserByStaffNumber :one
+-- name: GetUserByUsername :one
 SELECT id, first_name, last_name, staff_number, job_title, username, email, account_role, examines_fingerprint, examines_facial, intelligence_analyst, coordinator, is_active, avatar_updated_at, password_hash
 FROM users
-WHERE staff_number = $1;
+WHERE username = $1;
 
 -- name: GetUserByID :one
 SELECT id, first_name, last_name, staff_number, job_title, username, email, account_role, examines_fingerprint, examines_facial, intelligence_analyst, coordinator, is_active, avatar_updated_at

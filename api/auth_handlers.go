@@ -14,8 +14,8 @@ import (
 )
 
 type loginRequest struct {
-	StaffNumber string `json:"staff_number" binding:"required"`
-	Password    string `json:"password" binding:"required"`
+	Username string `json:"username" binding:"required"`
+	Password string `json:"password" binding:"required"`
 }
 
 type loginResponse struct {
@@ -38,7 +38,7 @@ func LoginHandler(repo *auth.Repository, jwtSecret string) gin.HandlerFunc {
 			context.JSON(http.StatusBadRequest, gin.H{"error": "invalid login data"})
 			return
 		}
-		authenticated, err := repo.FindByStaffNumber(context.Request.Context(), request.StaffNumber)
+		authenticated, err := repo.FindByUsername(context.Request.Context(), request.Username)
 		if errors.Is(err, sql.ErrNoRows) || bcrypt.CompareHashAndPassword([]byte(authenticated.PasswordHash), []byte(request.Password)) != nil {
 			context.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
 			return

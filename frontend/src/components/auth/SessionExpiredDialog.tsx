@@ -62,11 +62,11 @@ function PasswordPrompt() {
       <p className="mb-5 text-sm text-gray-500 dark:text-gray-400">
         {t("auth.sessionExpiredBody", {
           name: `${user?.first_name ?? ""} ${user?.last_name ?? ""}`.trim(),
-          staffNumber: user?.staff_number ?? "",
+          username: user?.username ?? "",
         })}
       </p>
       <form onSubmit={handleSubmit} className="space-y-5">
-        <input type="hidden" name="staff_number" autoComplete="username" value={user?.staff_number ?? ""} />
+        <input type="hidden" name="username" autoComplete="username" value={user?.username ?? ""} />
         <div>
           <Label htmlFor="session-password">{t("auth.password")}</Label>
           <Input

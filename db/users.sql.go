@@ -188,13 +188,13 @@ func (q *Queries) GetUserByID(ctx context.Context, id int64) (GetUserByIDRow, er
 	return i, err
 }
 
-const getUserByStaffNumber = `-- name: GetUserByStaffNumber :one
+const getUserByUsername = `-- name: GetUserByUsername :one
 SELECT id, first_name, last_name, staff_number, job_title, username, email, account_role, examines_fingerprint, examines_facial, intelligence_analyst, coordinator, is_active, avatar_updated_at, password_hash
 FROM users
-WHERE staff_number = $1
+WHERE username = $1
 `
 
-type GetUserByStaffNumberRow struct {
+type GetUserByUsernameRow struct {
 	ID                  int64        `db:"id" json:"id"`
 	FirstName           string       `db:"first_name" json:"first_name"`
 	LastName            string       `db:"last_name" json:"last_name"`
@@ -212,9 +212,9 @@ type GetUserByStaffNumberRow struct {
 	PasswordHash        string       `db:"password_hash" json:"password_hash"`
 }
 
-func (q *Queries) GetUserByStaffNumber(ctx context.Context, staffNumber string) (GetUserByStaffNumberRow, error) {
-	row := q.db.QueryRowContext(ctx, getUserByStaffNumber, staffNumber)
-	var i GetUserByStaffNumberRow
+func (q *Queries) GetUserByUsername(ctx context.Context, username string) (GetUserByUsernameRow, error) {
+	row := q.db.QueryRowContext(ctx, getUserByUsername, username)
+	var i GetUserByUsernameRow
 	err := row.Scan(
 		&i.ID,
 		&i.FirstName,

@@ -6,7 +6,7 @@
 //
 //	read -rs PW && echo "$PW" | create-superuser -first-name Ana -last-name Souza -staff-number 0001 -job-title Perita -username ana.souza
 //
-// With -staff-number naming an account that already exists, it promotes that account to
+// With -username naming an account that already exists, it promotes that account to
 // SUPER_ADMIN (and reactivates it) instead, leaving its password as it is.
 package main
 
@@ -32,17 +32,17 @@ func main() {
 
 	firstName := flag.String("first-name", "", "first name")
 	lastName := flag.String("last-name", "", "last name")
-	staffNumber := flag.String("staff-number", "", "the user's number in their organization, used to sign in (required)")
+	staffNumber := flag.String("staff-number", "", "the user's number in their organization")
 	jobTitle := flag.String("job-title", "", "job title")
-	username := flag.String("username", "", "username, which names the user on every decision they sign and never changes")
+	username := flag.String("username", "", "username, used to sign in; it names the user on every decision they sign and never changes (required)")
 	examinesFingerprint := flag.Bool("examines-fingerprint", false, "also let the account sign fingerprint decisions")
 	examinesFacial := flag.Bool("examines-facial", false, "also let the account sign facial decisions")
 	intelligence := flag.Bool("intelligence", false, "also make the account an intelligence analyst (every case and person, read-only)")
 	coordinator := flag.Bool("coordinator", false, "also let the account distribute analyses and open comparisons")
 	flag.Parse()
 
-	if *staffNumber == "" {
-		log.Fatal("-staff-number is required")
+	if *username == "" {
+		log.Fatal("-username is required")
 	}
 
 	sqlDB := cmdutil.OpenDB()
@@ -50,7 +50,7 @@ func main() {
 	ctx := context.Background()
 	repo := auth.NewRepository(sqlDB)
 
-	existing, err := repo.FindByStaffNumber(ctx, *staffNumber)
+	existing, err := repo.FindByUsername(ctx, *username)
 	switch {
 	case err == nil:
 		user, err := repo.UpdateAccess(ctx, existing.Profile.ID, auth.Access{
@@ -68,8 +68,8 @@ func main() {
 		cmdutil.Fatal(err)
 	}
 
-	if *firstName == "" || *lastName == "" || *jobTitle == "" || *username == "" {
-		log.Fatal("a new account needs -first-name, -last-name, -job-title and -username")
+	if *firstName == "" || *lastName == "" || *jobTitle == "" || *staffNumber == "" {
+		log.Fatal("a new account needs -first-name, -last-name, -job-title and -staff-number")
 	}
 	password, err := readPassword()
 	cmdutil.Fatal(err)

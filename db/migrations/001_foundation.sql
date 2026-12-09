@@ -30,7 +30,7 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm;
 -- Whatever a user's capabilities, while they work an analysis blind (analyses.BlindWork) they see
 -- that analysis's images and nothing else. See docs/access-profiles-plan.md.
 --
--- staff_number is the user's number in their organization, used to sign in.
+-- staff_number is the user's number in their organization. Users sign in with their username.
 --
 -- is_active -- users are deactivated, never deleted: biometric_decisions name their decider by
 -- username, so the account has to stay. For the same reason a username never changes once created.

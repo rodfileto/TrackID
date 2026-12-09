@@ -12,7 +12,7 @@ export default function SignInForm() {
   const { t } = useTranslation();
   const [showPassword, setShowPassword] = useState(false);
   const [isChecked, setIsChecked] = useState(false);
-  const [staffNumber, setStaffNumber] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -25,7 +25,7 @@ export default function SignInForm() {
     setIsSubmitting(true);
 
     try {
-      await login(staffNumber, password, isChecked);
+      await login(username, password, isChecked);
       const from = location.state?.from;
       const destination = from ? `${from.pathname}${from.search ?? ""}${from.hash ?? ""}` : "/";
       navigate(destination, { replace: true });
@@ -62,14 +62,14 @@ export default function SignInForm() {
               <div className="space-y-6">
                 <div>
                   <Label>
-                    {t("auth.staffNumber")} <span className="text-error-500">*</span>{" "}
+                    {t("auth.username")} <span className="text-error-500">*</span>{" "}
                   </Label>
                   <Input
-                    id="staff_number"
-                    name="staff_number"
-                    placeholder={t("auth.staffNumberPlaceholder")}
-                    value={staffNumber}
-                    onChange={(event) => setStaffNumber(event.target.value)}
+                    id="username"
+                    name="username"
+                    placeholder={t("auth.usernamePlaceholder")}
+                    value={username}
+                    onChange={(event) => setUsername(event.target.value)}
                   />
                 </div>
                 <div>
