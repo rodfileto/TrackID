@@ -20,6 +20,7 @@ func TestPlatformLayout(t *testing.T) {
 	for use, want := range map[Use][2]string{
 		Ask:         {"https://llm.example.gov.br/v1", "llm"},
 		AssistDraft: {"https://llm.example.gov.br/v1", "llm"},
+		LaudoRead:   {"https://llm.example.gov.br/v1", "llm"},
 		Light:       {"https://llm.example.gov.br/ai_llm_micro", "default"},
 		OCR:         {"https://llm.example.gov.br/aiocr", "ocr"},
 		Speech:      {"https://llm.example.gov.br/stt", "stt"},

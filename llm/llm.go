@@ -29,6 +29,9 @@ const (
 	// AssistDraft drafts a registration from a request's files (package assist): long documents in,
 	// one JSON object out.
 	AssistDraft Use = "assist.draft"
+	// LaudoRead reads a laudo already issued -- its type, conclusion and grade, the faces it compared and the
+	// person it names -- into one JSON object: a long document in, a short answer out, the same on every run.
+	LaudoRead Use = "laudo.read"
 	// Light is for short, high-volume tasks that need no tools and little context: classifying,
 	// summarising a paragraph.
 	Light Use = "light"
@@ -58,6 +61,7 @@ var thinkingOff = map[string]any{"enable_thinking": false}
 var routes = map[Use]Route{
 	Ask:         {Prefix: "/v1", Model: "llm", Extra: map[string]any{"temperature": 0, "chat_template_kwargs": thinkingOff}},
 	AssistDraft: {Prefix: "/v1", Model: "llm"},
+	LaudoRead:   {Prefix: "/v1", Model: "llm", Extra: map[string]any{"temperature": 0, "chat_template_kwargs": thinkingOff}},
 	Light:       {Prefix: "/ai_llm_micro", Model: "default", Extra: map[string]any{"chat_template_kwargs": thinkingOff}},
 	OCR:         {Prefix: "/aiocr", Model: "ocr"},
 	Speech:      {Prefix: "/stt", Model: "stt"},
@@ -65,7 +69,7 @@ var routes = map[Use]Route{
 
 // Uses lists every Use in the table.
 func Uses() []Use {
-	return []Use{Ask, AssistDraft, Light, OCR, Speech}
+	return []Use{Ask, AssistDraft, LaudoRead, Light, OCR, Speech}
 }
 
 // Resolved is a Use ready to call.
