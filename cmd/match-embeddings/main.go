@@ -11,6 +11,7 @@ import (
 	"log"
 
 	"github.com/rodfileto/trackid/biometricmatch"
+	"github.com/rodfileto/trackid/facemodel"
 	"github.com/rodfileto/trackid/internal/cmdutil"
 	"github.com/rodfileto/trackid/internal/env"
 )
@@ -18,9 +19,9 @@ import (
 func main() {
 	env.Load()
 
-	// The default is what the face pipeline writes (embedding.EmbeddingType), spelled out so this
+	// The default is what the face pipeline writes (VISION_RECOGNIZER's, read by env.Load), from facemodel so this
 	// command does not link the embedding package and its ONNX runtime.
-	embeddingType := flag.String("embedding-type", "FACE_AURAFACE_512", "feature_embeddings.embedding_type to match")
+	embeddingType := flag.String("embedding-type", facemodel.EmbeddingType(), "feature_embeddings.embedding_type to match")
 	threshold := flag.Float64("threshold", 0.4, "maximum cosine distance to consider a match (lower is stricter)")
 	source := flag.String("source", "", "biometric_decisions.system_source to record (defaults to -embedding-type)")
 	commit := cmdutil.CommitFlag()

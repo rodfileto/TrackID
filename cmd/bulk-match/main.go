@@ -38,6 +38,7 @@ import (
 
 	"github.com/rodfileto/trackid/bulk"
 	"github.com/rodfileto/trackid/embedding"
+	"github.com/rodfileto/trackid/facemodel"
 	"github.com/rodfileto/trackid/internal/cmdutil"
 	"github.com/rodfileto/trackid/internal/env"
 )
@@ -56,8 +57,8 @@ func main() {
 	}
 	sub, args := os.Args[1], os.Args[2:]
 	fs := flag.NewFlagSet("bulk-match "+sub, flag.ExitOnError)
-	embeddingType := fs.String("embedding-type", embedding.EmbeddingType, "feature_embeddings.embedding_type to match")
-	modelVersion := fs.String("model-version", embedding.ModelVersion, "model version: batches, scores and calibration are per model")
+	embeddingType := fs.String("embedding-type", facemodel.EmbeddingType(), "feature_embeddings.embedding_type to match")
+	modelVersion := fs.String("model-version", facemodel.ModelVersion(), "model version: batches, scores and calibration are per model")
 	ctx := context.Background()
 
 	switch sub {

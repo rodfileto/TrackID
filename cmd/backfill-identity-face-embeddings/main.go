@@ -29,6 +29,7 @@ import (
 
 	"github.com/rodfileto/trackid/db"
 	"github.com/rodfileto/trackid/embedding"
+	"github.com/rodfileto/trackid/facemodel"
 	"github.com/rodfileto/trackid/internal/cmdutil"
 	"github.com/rodfileto/trackid/internal/config"
 	"github.com/rodfileto/trackid/internal/env"
@@ -47,11 +48,11 @@ func main() {
 
 	ctx := context.Background()
 
-	featureIDs, err := db.New(sqlDB).ListKnownFaceFeaturesMissingEmbedding(ctx, embedding.EmbeddingType)
+	featureIDs, err := db.New(sqlDB).ListKnownFaceFeaturesMissingEmbedding(ctx, facemodel.EmbeddingType())
 	cmdutil.Fatal(err)
 
 	if !*commit {
-		log.Printf("dry run: %d KNOWN FACE_RECORD biometric_features(s) missing a %s embedding", len(featureIDs), embedding.EmbeddingType)
+		log.Printf("dry run: %d KNOWN FACE_RECORD biometric_features(s) missing a %s embedding", len(featureIDs), facemodel.EmbeddingType())
 		return
 	}
 

@@ -39,7 +39,7 @@ import (
 	"github.com/rodfileto/trackid-vision/vision"
 
 	"github.com/rodfileto/trackid/bulk"
-	"github.com/rodfileto/trackid/embedding"
+	"github.com/rodfileto/trackid/facemodel"
 	"github.com/rodfileto/trackid/internal/cmdutil"
 	"github.com/rodfileto/trackid/internal/config"
 	"github.com/rodfileto/trackid/internal/env"
@@ -88,10 +88,10 @@ func main() {
 			log.Fatal("-rebuild-shards needs -shards")
 		}
 		if !*commit {
-			log.Printf("dry run: would write shards in %s for BULK %s embeddings no shard holds", *shardsDir, embedding.EmbeddingType)
+			log.Printf("dry run: would write shards in %s for BULK %s embeddings no shard holds", *shardsDir, facemodel.EmbeddingType())
 			return
 		}
-		n, err := bulk.RebuildShards(ctx, sqlDB, *shardsDir, embedding.EmbeddingType, embedding.ModelVersion)
+		n, err := bulk.RebuildShards(ctx, sqlDB, *shardsDir, facemodel.EmbeddingType(), facemodel.ModelVersion())
 		cmdutil.Fatal(err)
 		log.Printf("wrote %d embeddings to shards in %s", n, *shardsDir)
 		return
@@ -127,8 +127,8 @@ func main() {
 	}
 
 	opts := bulk.VectorizeOptions{
-		EmbeddingType: embedding.EmbeddingType,
-		ModelVersion:  embedding.ModelVersion,
+		EmbeddingType: facemodel.EmbeddingType(),
+		ModelVersion:  facemodel.ModelVersion(),
 		Workers:       *workers,
 		Page:          *page,
 		Limit:         *limit,
@@ -149,7 +149,7 @@ func main() {
 			opts.Embedders = append(opts.Embedders, s)
 		}
 		if !*noShards {
-			cmdutil.Fatal(bulk.OpenShardDir(*shardsDir, embedding.EmbeddingType, embedding.ModelVersion))
+			cmdutil.Fatal(bulk.OpenShardDir(*shardsDir, facemodel.EmbeddingType(), facemodel.ModelVersion()))
 			opts.Shards = bulk.NewShardWriter(*shardsDir, *shardRows)
 		}
 		var last time.Time
@@ -170,7 +170,7 @@ func main() {
 	}
 	cmdutil.Fatal(err)
 	if !*commit {
-		log.Printf("dry run: %d face photos waiting to be vectorized as %s", stats.Pending, embedding.EmbeddingType)
+		log.Printf("dry run: %d face photos waiting to be vectorized as %s", stats.Pending, facemodel.EmbeddingType())
 		return
 	}
 	shards := 0

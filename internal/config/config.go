@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rodfileto/trackid/facemodel"
 	"github.com/rodfileto/trackid/llm"
 )
 
@@ -38,6 +39,7 @@ type Config struct {
 	VisionDetector          string // "yunet" (default) or "scrfd"; see README "Models and licences"
 	VisionDetectorPath      string
 	VisionRecognizerPath    string
+	VisionRecognizer        string // "auraface" (default) or "arcface": which recognizer VISION_RECOGNIZER_PATH holds (facemodel)
 	VisionSharedLibraryPath string
 	VisionUseGPU            bool
 
@@ -106,6 +108,9 @@ func Load() Config {
 	if detector == "" {
 		detector = "yunet"
 	}
+	if err := facemodel.FromEnv(); err != nil {
+		log.Fatal(err)
+	}
 	userAgent := os.Getenv("GEOCODER_USER_AGENT")
 	if userAgent == "" {
 		userAgent = "trackid (+https://github.com/rodfileto/trackid)"
@@ -172,6 +177,7 @@ func Load() Config {
 		VisionDetector:          detector,
 		VisionDetectorPath:      os.Getenv("VISION_DETECTOR_PATH"),
 		VisionRecognizerPath:    os.Getenv("VISION_RECOGNIZER_PATH"),
+		VisionRecognizer:        facemodel.Current().Kind,
 		VisionSharedLibraryPath: os.Getenv("VISION_SHARED_LIBRARY_PATH"),
 		VisionUseGPU:            os.Getenv("VISION_USE_GPU") == "true",
 

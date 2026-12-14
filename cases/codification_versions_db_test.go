@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/rodfileto/trackid/cases"
-	"github.com/rodfileto/trackid/embedding"
+	"github.com/rodfileto/trackid/facemodel"
 )
 
 // vec is a 512-dimension embedding literal with v in its first component.
@@ -45,8 +45,8 @@ func TestCodificationVersions(t *testing.T) {
 	feature := exec(`SELECT id FROM biometric_features WHERE case_trace_id = $1`, traceID)
 	original := exec(`SELECT id FROM case_codifications WHERE trace_id = $1 AND sequence = 1`, traceID)
 	version := exec(`INSERT INTO case_codifications (trace_id, sequence, codification_type, label, recipe) VALUES ($1, 2, 'FACE_EMBEDDING', 'mirrored', '{"version":1,"mirror":true}') RETURNING id`, traceID)
-	exec(`INSERT INTO codification_embeddings (codification_id, embedding_type, embedding) VALUES ($1, $2, $3::vector) RETURNING id`, version, embedding.EmbeddingType, vec("1"))
-	exec(`INSERT INTO feature_embeddings (biometric_feature_id, embedding_type, embedding, matched_at) VALUES ($1, $2, $3::vector, NOW()) RETURNING id`, feature, embedding.EmbeddingType, vec("0.5"))
+	exec(`INSERT INTO codification_embeddings (codification_id, embedding_type, embedding) VALUES ($1, $2, $3::vector) RETURNING id`, version, facemodel.EmbeddingType(), vec("1"))
+	exec(`INSERT INTO feature_embeddings (biometric_feature_id, embedding_type, embedding, matched_at) VALUES ($1, $2, $3::vector, NOW()) RETURNING id`, feature, facemodel.EmbeddingType(), vec("0.5"))
 
 	versions, err := cases.ListCodificationVersions(ctx, sqlDB, "2026.0700", file, traceID)
 	if err != nil {

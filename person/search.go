@@ -12,6 +12,7 @@ import (
 	"github.com/rodfileto/trackid/cluster"
 	"github.com/rodfileto/trackid/db"
 	"github.com/rodfileto/trackid/embedding"
+	"github.com/rodfileto/trackid/facemodel"
 )
 
 // searchResultLimit caps how many identity_registers matches SearchByName
@@ -251,7 +252,7 @@ func SearchByTrace(ctx context.Context, sqlDB *sql.DB, caseID string, traceID in
 	}
 	q := db.New(sqlDB)
 	vectorText, err := q.GetCaseTraceFaceEmbedding(ctx, db.GetCaseTraceFaceEmbeddingParams{
-		EmbeddingType: embedding.EmbeddingType, CaseID: caseID, TraceID: traceID,
+		EmbeddingType: facemodel.EmbeddingType(), CaseID: caseID, TraceID: traceID,
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return FaceSearchResults{}, ErrTraceNotEmbedded
@@ -267,7 +268,7 @@ func SearchByTrace(ctx context.Context, sqlDB *sql.DB, caseID string, traceID in
 func searchByVector(ctx context.Context, q *db.Queries, vectorText string, minSimilarity float64, excludeTrace int64) (FaceSearchResults, error) {
 	personRows, err := q.FindNearestPersonsByFaceEmbedding(ctx, db.FindNearestPersonsByFaceEmbeddingParams{
 		Embedding:     vectorText,
-		EmbeddingType: embedding.EmbeddingType,
+		EmbeddingType: facemodel.EmbeddingType(),
 		ResultLimit:   faceSearchResultLimit,
 	})
 	if err != nil {
@@ -309,7 +310,7 @@ func searchByVector(ctx context.Context, q *db.Queries, vectorText string, minSi
 
 	caseRows, err := q.FindNearestCasesByFaceEmbedding(ctx, db.FindNearestCasesByFaceEmbeddingParams{
 		Embedding:     vectorText,
-		EmbeddingType: embedding.EmbeddingType,
+		EmbeddingType: facemodel.EmbeddingType(),
 		ResultLimit:   caseFaceSearchFetchLimit,
 	})
 	if err != nil {

@@ -8,7 +8,8 @@ weights are, and they are not bundled — you download them.
 | Model | Role | Terms |
 |---|---|---|
 | YuNet `face_detection_yunet_2026may.onnx` (OpenCV Zoo) | detector, **default** (`VISION_DETECTOR=yunet`) | MIT. Trained on WIDER Face (CC BY-NC-ND); whether that reaches trained weights is unsettled, and the author states no restriction. |
-| AuraFace-v1 `glintr100.onnx` (fal) | recognizer | Apache-2.0; fal describes the training data as commercially and publicly available, without naming it. |
+| AuraFace-v1 `glintr100.onnx` (fal) | recognizer, **default** (`VISION_RECOGNIZER=auraface`) | Apache-2.0; fal describes the training data as commercially and publicly available, without naming it. |
+| ArcFace `w600k_r50.onnx` (InsightFace's buffalo_l) | recognizer, opt-in (`VISION_RECOGNIZER=arcface`) | **Non-commercial research only** (InsightFace's terms), as for SCRFD. |
 | SCRFD `scrfd_10g_bnkps.onnx` (InsightFace) | detector, opt-in (`VISION_DETECTOR=scrfd`) | **Non-commercial research only** (InsightFace's terms). Do not use in a commercial product or service without their licence. |
 | [SourceAFIS](https://sourceafis.machinezoo.com/) 3.18.1 (machinezoo) | fingerprint extraction + matching, via `sourceafis-sidecar/` | Apache-2.0. A library, not downloaded weights -- pinned in `sourceafis-sidecar/fetch-deps.sh`, which fetches it and its runtime dependencies from Maven Central at build time. |
 
@@ -24,6 +25,10 @@ Notes for anyone deploying this:
   is SourceAFIS's own documented threshold, not one calibrated here either.
 - **Embeddings from different detectors are not comparable** (the same face aligned by
   SCRFD vs YuNet had cosine 0.88 on average). Re-embed everything when switching.
+- **Neither are vectors of different recognizers.** Each recognizer's vectors are stored and matched under
+  their own type (`FACE_AURAFACE_512`, `FACE_ARCFACE_512`; `facemodel`), so a switch leaves the old ones
+  out of matching rather than mixing them: embed the faces again, and give the new type its own threshold
+  (`cmd/match-threshold`).
 - Terms change; check each model's source before relying on this table.
 
 ## Maps

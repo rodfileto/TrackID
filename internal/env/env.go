@@ -8,18 +8,24 @@ import (
 	"strings"
 
 	"github.com/joho/godotenv"
+
+	"github.com/rodfileto/trackid/facemodel"
 )
 
 // Load reads .env from the current directory or, failing that, the parent directory — so it
 // works whether a command is run from the repo root (where go.mod lives) or from a subdirectory.
 // Both misses are silently ignored: .env is a local dev convenience, not a requirement (env vars
 // set directly in the shell or process environment still work). Then it reads the secrets given
-// as files (ResolveFiles), and stops the process if one can't be read.
+// as files (ResolveFiles), and stops the process if one can't be read, and takes VISION_RECOGNIZER's
+// recognizer as the one the platform's face vectors come from (facemodel), stopping on an unknown one.
 func Load() {
 	if err := godotenv.Load(".env"); err != nil {
 		_ = godotenv.Load("../.env")
 	}
 	if err := ResolveFiles(); err != nil {
+		log.Fatal(err)
+	}
+	if err := facemodel.FromEnv(); err != nil {
 		log.Fatal(err)
 	}
 }

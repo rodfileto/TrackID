@@ -13,6 +13,7 @@ import (
 	"github.com/rodfileto/trackid/biometricmatch"
 	"github.com/rodfileto/trackid/cases"
 	"github.com/rodfileto/trackid/embedding"
+	"github.com/rodfileto/trackid/facemodel"
 	"github.com/rodfileto/trackid/person"
 	"github.com/rodfileto/trackid/storage"
 )
@@ -292,7 +293,7 @@ func SearchByTraceHandler(sqlDB *sql.DB) gin.HandlerFunc {
 			return
 		}
 		ctx := context.Request.Context()
-		version, err := biometricmatch.CurrentBand(ctx, sqlDB, embedding.EmbeddingType, embedding.DefaultFaceBand)
+		version, err := biometricmatch.CurrentBand(ctx, sqlDB, facemodel.EmbeddingType(), embedding.DefaultFaceBand)
 		if err != nil {
 			context.JSON(http.StatusInternalServerError, gin.H{"error": "could not read the matcher's threshold"})
 			return

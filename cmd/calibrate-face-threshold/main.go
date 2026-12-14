@@ -20,14 +20,14 @@ import (
 	"strings"
 
 	"github.com/rodfileto/trackid/calibration"
-	"github.com/rodfileto/trackid/embedding"
+	"github.com/rodfileto/trackid/facemodel"
 	"github.com/rodfileto/trackid/internal/cmdutil"
 	"github.com/rodfileto/trackid/internal/env"
 )
 
 func main() {
 	env.Load()
-	embeddingType := flag.String("embedding-type", embedding.EmbeddingType, "feature_embeddings.embedding_type to calibrate")
+	embeddingType := flag.String("embedding-type", facemodel.EmbeddingType(), "feature_embeddings.embedding_type to calibrate")
 	keyFlag := flag.String("key", "", "the identity fields that mark one person, in order: person, fiscal, name_birth (required)")
 	documentTypes := flag.String("document-types", "", "only faces of these identity_documents.document_type, comma-separated; all when empty")
 	identities := flag.Int("identities", 3000, "identities with two faces or more to sample")

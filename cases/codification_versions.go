@@ -15,6 +15,7 @@ import (
 
 	"github.com/rodfileto/trackid/db"
 	"github.com/rodfileto/trackid/embedding"
+	"github.com/rodfileto/trackid/facemodel"
 	"github.com/rodfileto/trackid/graph"
 	"github.com/rodfileto/trackid/imageproc"
 	"github.com/rodfileto/trackid/storage"
@@ -283,7 +284,7 @@ func SetRecognitionVersion(ctx context.Context, sqlDB *sql.DB, queue embedding.E
 		RecognitionCodificationID: sql.NullInt64{Int64: codificationID, Valid: true}}); err != nil {
 		return err
 	}
-	emb, err := qt.GetCodificationEmbedding(ctx, db.GetCodificationEmbeddingParams{CodificationID: codificationID, EmbeddingType: embedding.EmbeddingType})
+	emb, err := qt.GetCodificationEmbedding(ctx, db.GetCodificationEmbeddingParams{CodificationID: codificationID, EmbeddingType: facemodel.EmbeddingType()})
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		if err := tx.Commit(); err != nil {
@@ -299,7 +300,7 @@ func SetRecognitionVersion(ctx context.Context, sqlDB *sql.DB, queue embedding.E
 		return err
 	}
 	if _, err := qt.UpsertFeatureEmbedding(ctx, db.UpsertFeatureEmbeddingParams{BiometricFeatureID: src.BiometricFeatureID,
-		EmbeddingType: embedding.EmbeddingType, Embedding: emb.Embedding, ModelVersion: emb.ModelVersion}); err != nil {
+		EmbeddingType: facemodel.EmbeddingType(), Embedding: emb.Embedding, ModelVersion: emb.ModelVersion}); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {

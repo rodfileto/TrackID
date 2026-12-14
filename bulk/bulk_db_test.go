@@ -30,6 +30,7 @@ import (
 	"github.com/rodfileto/trackid/db"
 	"github.com/rodfileto/trackid/db/migrations"
 	"github.com/rodfileto/trackid/embedding"
+	"github.com/rodfileto/trackid/facemodel"
 	"github.com/rodfileto/trackid/storage"
 )
 
@@ -74,9 +75,9 @@ func testDB(t *testing.T) *sql.DB {
 	return sqlDB
 }
 
-const (
-	et = embedding.EmbeddingType
-	mv = embedding.ModelVersion
+var (
+	et = facemodel.EmbeddingType()
+	mv = facemodel.ModelVersion()
 )
 
 // axis is a 512-d vector with weights on the given axes, normalized.

@@ -34,16 +34,9 @@ import (
 	"github.com/rodfileto/trackid/biometricmatch"
 	"github.com/rodfileto/trackid/cluster"
 	"github.com/rodfileto/trackid/db"
+	"github.com/rodfileto/trackid/facemodel"
 	"github.com/rodfileto/trackid/graph"
 	"github.com/rodfileto/trackid/storage"
-)
-
-// EmbeddingType/ModelVersion identify the vectors this package produces:
-// AuraFace-v1 vectors, matched by cmd/match-embeddings
-// -embedding-type=FACE_AURAFACE_512.
-const (
-	EmbeddingType = "FACE_AURAFACE_512"
-	ModelVersion  = "auraface:v1"
 )
 
 // TaskTypeComputeCodification is the Asynq task type cmd/worker registers a
@@ -185,9 +178,9 @@ func ComputeForCodification(ctx context.Context, sqlDB *sql.DB, store *storage.C
 	// while none is chosen) is the face's, the one the matcher and clustering use.
 	if err := q.UpsertCodificationEmbedding(ctx, db.UpsertCodificationEmbeddingParams{
 		CodificationID: codificationID,
-		EmbeddingType:  EmbeddingType,
+		EmbeddingType:  facemodel.EmbeddingType(),
 		Embedding:      VectorText(vector),
-		ModelVersion:   sql.NullString{String: ModelVersion, Valid: true},
+		ModelVersion:   sql.NullString{String: facemodel.ModelVersion(), Valid: true},
 	}); err != nil {
 		return false, fmt.Errorf("embedding: store codification_embeddings for codification %d: %w", codificationID, err)
 	}
@@ -196,9 +189,9 @@ func ComputeForCodification(ctx context.Context, sqlDB *sql.DB, store *storage.C
 	}
 	if _, err := q.UpsertFeatureEmbedding(ctx, db.UpsertFeatureEmbeddingParams{
 		BiometricFeatureID: row.BiometricFeatureID,
-		EmbeddingType:      EmbeddingType,
+		EmbeddingType:      facemodel.EmbeddingType(),
 		Embedding:          VectorText(vector),
-		ModelVersion:       sql.NullString{String: ModelVersion, Valid: true},
+		ModelVersion:       sql.NullString{String: facemodel.ModelVersion(), Valid: true},
 	}); err != nil {
 		return false, fmt.Errorf("embedding: store feature_embeddings for biometric_features %d: %w", row.BiometricFeatureID, err)
 	}
@@ -306,9 +299,9 @@ func ComputeForIdentityFeature(ctx context.Context, sqlDB *sql.DB, store *storag
 
 	if _, err := q.UpsertFeatureEmbedding(ctx, db.UpsertFeatureEmbeddingParams{
 		BiometricFeatureID: row.BiometricFeatureID,
-		EmbeddingType:      EmbeddingType,
+		EmbeddingType:      facemodel.EmbeddingType(),
 		Embedding:          VectorText(vector),
-		ModelVersion:       sql.NullString{String: ModelVersion, Valid: true},
+		ModelVersion:       sql.NullString{String: facemodel.ModelVersion(), Valid: true},
 	}); err != nil {
 		return false, fmt.Errorf("embedding: store feature_embeddings for biometric_features %d: %w", biometricFeatureID, err)
 	}
@@ -389,7 +382,7 @@ func HandleSyncFace(sqlDB *sql.DB, queue Enqueuer) func(context.Context, *asynq.
 	}
 }
 
-// SyncFace runs biometricmatch.RunBand for FACE_AURAFACE_512 embeddings under
+// SyncFace runs biometricmatch.RunBand for the current recognizer's embeddings (facemodel) under
 // the current face threshold version (read on every call, so a new version
 // applies without a restart; DefaultFaceBand when none is set), then
 // cluster.Run to reconcile clusters from whatever confirmed decisions resulted -- the face-only automatic pipeline
@@ -403,7 +396,7 @@ func HandleSyncFace(sqlDB *sql.DB, queue Enqueuer) func(context.Context, *asynq.
 // those arrivals' own enqueues were rejected as duplicates of this run.
 func SyncFace(ctx context.Context, sqlDB *sql.DB) error {
 	unmatched := func(ctx context.Context) (int64, error) {
-		return db.New(sqlDB).CountUnmatchedFeatureEmbeddings(ctx, EmbeddingType)
+		return db.New(sqlDB).CountUnmatchedFeatureEmbeddings(ctx, facemodel.EmbeddingType())
 	}
 	return cluster.Settle(ctx, sqlDB, unmatched, func(ctx context.Context) error {
 		return syncFaceOnce(ctx, sqlDB)
@@ -411,11 +404,11 @@ func SyncFace(ctx context.Context, sqlDB *sql.DB) error {
 }
 
 func syncFaceOnce(ctx context.Context, sqlDB *sql.DB) error {
-	version, err := biometricmatch.CurrentBand(ctx, sqlDB, EmbeddingType, DefaultFaceBand)
+	version, err := biometricmatch.CurrentBand(ctx, sqlDB, facemodel.EmbeddingType(), DefaultFaceBand)
 	if err != nil {
 		return fmt.Errorf("embedding: sync face match: %w", err)
 	}
-	if _, err := biometricmatch.RunBand(ctx, sqlDB, EmbeddingType, version, EmbeddingType); err != nil {
+	if _, err := biometricmatch.RunBand(ctx, sqlDB, facemodel.EmbeddingType(), version, facemodel.EmbeddingType()); err != nil {
 		return fmt.Errorf("embedding: sync face match: %w", err)
 	}
 	if _, err := cluster.Run(ctx, sqlDB); err != nil {

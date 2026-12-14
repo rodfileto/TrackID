@@ -21,6 +21,7 @@ import (
 	"github.com/rodfileto/trackid/biometricmatch"
 	"github.com/rodfileto/trackid/db"
 	"github.com/rodfileto/trackid/embedding"
+	"github.com/rodfileto/trackid/facemodel"
 	"github.com/rodfileto/trackid/fingerprint"
 	"github.com/rodfileto/trackid/internal/cmdutil"
 	"github.com/rodfileto/trackid/internal/env"
@@ -29,7 +30,7 @@ import (
 func main() {
 	env.Load()
 
-	embeddingType := flag.String("embedding-type", embedding.EmbeddingType, "feature_embeddings.embedding_type, or biometric_templates.template_type (e.g. "+fingerprint.TemplateType+"), the threshold applies to")
+	embeddingType := flag.String("embedding-type", facemodel.EmbeddingType(), "feature_embeddings.embedding_type, or biometric_templates.template_type (e.g. "+fingerprint.TemplateType+"), the threshold applies to")
 	review := flag.Float64("review", 0, "score at or above which a pair gets a SYSTEM INCONCLUSIVE, for an examiner to review (a similarity for faces; the matcher's own score for "+fingerprint.TemplateType+")")
 	confirm := flag.Float64("confirm", 0, "score at or above which a pair gets a SYSTEM POSITIVE (CONFIRMED on its own)")
 	source := flag.String("source", "", "where the numbers come from (required when setting)")

@@ -13,6 +13,7 @@ import (
 
 	"github.com/rodfileto/trackid/db"
 	"github.com/rodfileto/trackid/embedding"
+	"github.com/rodfileto/trackid/facemodel"
 	"github.com/rodfileto/trackid/graph"
 	"github.com/rodfileto/trackid/storage"
 )
@@ -79,8 +80,8 @@ func CompareFaces(ctx context.Context, sqlDB *sql.DB, store *storage.Client, vis
 	}
 
 	result := FaceComparison{
-		EmbeddingType: embedding.EmbeddingType,
-		ModelVersion:  embedding.ModelVersion,
+		EmbeddingType: facemodel.EmbeddingType(),
+		ModelVersion:  facemodel.ModelVersion(),
 	}
 	var vectors [2][]float64
 	for i, codificationID := range codificationIDs {
@@ -101,7 +102,7 @@ func CompareFaces(ctx context.Context, sqlDB *sql.DB, store *storage.Client, vis
 
 func codificationEmbedding(ctx context.Context, q *db.Queries, store *storage.Client, vis FaceVision, biometricCaseID, codificationID int64) ([]float64, string, error) {
 	row, err := q.GetCodificationForComparison(ctx, db.GetCodificationForComparisonParams{
-		EmbeddingType:   embedding.EmbeddingType,
+		EmbeddingType:   facemodel.EmbeddingType(),
 		CodificationID:  codificationID,
 		BiometricCaseID: biometricCaseID,
 	})
