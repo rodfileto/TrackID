@@ -669,7 +669,8 @@
     "DISASTER_VICTIM": "Disaster victim",
     "UNDETERMINED": "Undetermined",
     "DAMAGE": "Damage",
-    "ARREST_WARRANT_SERVED": "Arrest warrant served"
+    "ARREST_WARRANT_SERVED": "Arrest warrant served",
+    "COUNTERFEIT_CURRENCY": "Counterfeit currency"
   },
   "occurrenceGroup": {
     "LETHAL": "Lethal",

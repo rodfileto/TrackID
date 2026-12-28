@@ -669,7 +669,8 @@
     "DISASTER_VICTIM": "Vítima de desastre",
     "UNDETERMINED": "Não determinado",
     "DAMAGE": "Dano",
-    "ARREST_WARRANT_SERVED": "Cumprimento de mandado de prisão"
+    "ARREST_WARRANT_SERVED": "Cumprimento de mandado de prisão",
+    "COUNTERFEIT_CURRENCY": "Moeda falsa"
   },
   "occurrenceGroup": {
     "LETHAL": "Letalidade",

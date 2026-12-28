@@ -60,6 +60,9 @@ period; `0.x` patch releases fix defects without adding behaviour.
 
 ### Added
 
+- **The occurrence type `COUNTERFEIT_CURRENCY`** (moeda falsa, art. 289 of the Código Penal; migration 035), in the
+  `OTHER` group, as ISP-RJ's classification has no category for it. Asked for by trackid-pf, whose laboratory examines
+  seized notes for prints: such an occurrence had to be `UNDETERMINED`.
 - **The occurrence type `ARREST_WARRANT_SERVED`** (cumprimento de mandado de prisão; migration 033), in the `OTHER`
   group: an arrest made on an open warrant, such as the BNMP's, which an operation records when a face recognition
   system sighted its target and the police found them. Asked for by trackid-pf's Mitra operation.

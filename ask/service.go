@@ -240,6 +240,7 @@ var typeLabels = map[string]string{
 	"IDENTITY_FRAUD": "falsa identidade / documento falso", "DRUG_POSSESSION": "posse de drogas", "DRUG_TRAFFICKING": "tráfico de drogas",
 	"DAMAGE":                "dano",
 	"ARREST_WARRANT_SERVED": "cumprimento de mandado de prisão",
+	"COUNTERFEIT_CURRENCY":  "moeda falsa",
 	"MISSING_PERSON":        "pessoa desaparecida", "BODY_FOUND": "encontro de cadáver", "SKELETAL_REMAINS_FOUND": "encontro de ossada",
 	"UNIDENTIFIED_LIVING_PERSON": "pessoa viva não identificada", "DISASTER_VICTIM": "vítima de desastre", "UNDETERMINED": "não determinado",
 }
