@@ -65,6 +65,12 @@ export interface Extension {
    * an analyst working a step blind, whom the page can't tell apart. A panel may come from React's lazy.
    */
   casePanels?: ComponentType<CasePanelProps>[];
+  /**
+   * Panels under each questioned face of a facial review, on the review's page, for whoever may read the review
+   * unblinded: another system's search of that face, say, whose results the examiner may add to the review as
+   * pairs. The page never shows them to an examiner working a step blind. A panel's routes guard themselves.
+   */
+  reviewFacePanels?: ComponentType<ReviewFacePanelProps>[];
   personPanels?: ComponentType<PersonPanelProps>[];
   clusterPanels?: ComponentType<ClusterPanelProps>[];
   /** Fields of the request form for the organization's own reference numbers, first in the form. */
@@ -125,6 +131,21 @@ export interface UserFieldsProps {
 export interface CasePanelProps {
   caseId: string;
   modality: string;
+}
+
+/** A questioned face of a facial review, on the review's page, for a panel of the organization's own. */
+export interface ReviewFacePanelProps {
+  caseId: string;
+  analysisId: number;
+  traceId: number;
+  /** The face's feature id, one side of a pair. */
+  featureId: string;
+  /** The viewer is the review's first examiner, examining: they may add pairs to it (addExaminerPairs). */
+  canAdd: boolean;
+  /** Feature ids already paired with this face in the review. */
+  paired: string[];
+  /** Called after the panel added a pair, for the page to reload. */
+  onChanged: () => void;
 }
 
 export interface PersonPanelProps {

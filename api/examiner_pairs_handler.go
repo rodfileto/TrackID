@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/rodfileto/trackid/analyses"
+	"github.com/rodfileto/trackid/db"
 )
 
 // The first examiner of a fingerprint examination lists its pairs while examining
@@ -49,6 +50,26 @@ func AddExaminerPairsHandler(sqlDB *sql.DB) gin.HandlerFunc {
 		err = analyses.AddExaminerPairs(context.Request.Context(), sqlDB, context.Param("caseId"), id, currentUser(context), request.Pairs)
 		if !writeExaminerPairsError(context, err) {
 			context.Status(http.StatusNoContent)
+		}
+	}
+}
+
+// ExaminerFaceSearchHandler lets through only the first examiner of an analysis they may add pairs to, at its
+// examination stage (analyses.CanSearch), before SearchByTraceHandler searches from one of the case's faces.
+func ExaminerFaceSearchHandler(sqlDB *sql.DB) gin.HandlerFunc {
+	return func(context *gin.Context) {
+		if sqlDB == nil {
+			context.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"error": "database is not configured"})
+			return
+		}
+		id, err := strconv.ParseInt(context.Param("analysisId"), 10, 64)
+		if err != nil {
+			context.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "invalid analysis id"})
+			return
+		}
+		_, err = analyses.CanSearch(context.Request.Context(), db.New(sqlDB), context.Param("caseId"), id, currentUser(context))
+		if writeExaminerPairsError(context, err) {
+			context.Abort()
 		}
 	}
 }

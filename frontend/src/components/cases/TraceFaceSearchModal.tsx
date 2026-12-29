@@ -6,32 +6,45 @@ import Spinner from "../ui/spinner/Spinner";
 import { CaseResultsTable, ResultsTable } from "../persons/FaceSearchResults";
 import { searchFromTrace, type TraceFaceSearchResults } from "../../services/persons";
 
-/** Intelligence: searches the enrolled persons and the other cases' faces from one of the case's faces, at a
- * threshold the analyst adjusts. It shows what resembles the face at that score and decides nothing: the automatic
- * matcher keeps its own threshold. Each search is logged as a face search on the case. */
+/** Searches the enrolled persons and the other cases' faces from one of the case's faces, at a threshold the reader
+ * adjusts: an intelligence analyst from the case, or, given `review`, the first examiner of the case's facial review
+ * from the review's page. It shows what resembles the face at that score and decides nothing: the automatic matcher
+ * keeps its own threshold. The examiner may add a person found to the review, as a pair to decide with the
+ * matcher's; faces of other cases are not shown to them, since a review pairs nothing across cases. Each search is
+ * logged as a face search on the case. */
 export default function TraceFaceSearchModal({
   caseId,
   traceId,
   label,
   onClose,
+  review,
 }: {
   caseId: string;
   traceId: number;
   label: string;
   onClose: () => void;
+  review?: {
+    analysisId: number;
+    /** Identity files already paired with this face in the review. */
+    paired: Set<number>;
+    /** Adds the person's photo to the review as a pair with this face. */
+    onAdd: (identityFileId: number) => Promise<void>;
+  };
 }) {
   const { t } = useTranslation();
   const [threshold, setThreshold] = useState("");
   const [results, setResults] = useState<TraceFaceSearchResults | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [adding, setAdding] = useState<number | null>(null);
+  const analysisId = review?.analysisId;
 
   const run = useCallback(
     async (minSimilarity?: number) => {
       setLoading(true);
       setError("");
       try {
-        const found = await searchFromTrace(caseId, traceId, minSimilarity);
+        const found = await searchFromTrace(caseId, traceId, minSimilarity, analysisId);
         setResults(found);
         setThreshold(found.minSimilarity.toFixed(2));
       } catch (err) {
@@ -40,7 +53,7 @@ export default function TraceFaceSearchModal({
         setLoading(false);
       }
     },
-    [caseId, traceId, t],
+    [caseId, traceId, analysisId, t],
   );
 
   // The first search runs at the matcher's own review threshold, which the answer says.
@@ -59,7 +72,7 @@ export default function TraceFaceSearchModal({
   return (
     <Modal isOpen onClose={onClose} className="m-4 max-w-5xl p-6">
       <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">{t("traceSearch.title", { face: label })}</h3>
-      <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{t("traceSearch.lead")}</p>
+      <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{t(review ? "traceSearch.leadReview" : "traceSearch.lead")}</p>
 
       <form onSubmit={submit} className="mt-4 flex flex-wrap items-end gap-4">
         <label className="flex flex-col gap-1 text-sm text-gray-700 dark:text-gray-300">
@@ -104,9 +117,33 @@ export default function TraceFaceSearchModal({
             <h4 className="mb-2 text-sm font-medium text-gray-800 dark:text-white/90">
               {t("traceSearch.persons", { count: results.persons.length, threshold: results.minSimilarity.toFixed(2) })}
             </h4>
-            <ResultsTable results={results.persons} emptyMessage={t("traceSearch.noPersons")} showSimilarity />
+            <ResultsTable
+              results={results.persons}
+              emptyMessage={t("traceSearch.noPersons")}
+              showSimilarity
+              action={
+                review
+                  ? (result) =>
+                      review.paired.has(result.identityFileId) ? (
+                        <span className="text-theme-xs text-gray-500 dark:text-gray-400">{t("traceSearch.inReview")}</span>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={adding !== null}
+                          onClick={() => {
+                            setAdding(result.identityFileId);
+                            void review.onAdd(result.identityFileId).finally(() => setAdding(null));
+                          }}
+                        >
+                          {adding === result.identityFileId ? t("traceSearch.adding") : t("traceSearch.addToReview")}
+                        </Button>
+                      )
+                  : undefined
+              }
+            />
           </div>
-          <div>
+          <div className={review ? "hidden" : undefined}>
             <h4 className="mb-2 text-sm font-medium text-gray-800 dark:text-white/90">
               {t("traceSearch.cases", { count: results.cases.length })}
             </h4>

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/rodfileto/trackid/analyses"
 	"github.com/rodfileto/trackid/auth"
 )
 
@@ -150,6 +151,60 @@ func TestTraceFaceSearch(t *testing.T) {
 	if r := search(examiner, "2026.0001", trace, `{}`); r.Code != http.StatusForbidden {
 		t.Errorf("an examiner who isn't an analyst: %d", r.Code)
 	}
+	// The first examiner of the case's facial review searches too, through the review, and adds what they find to it
+	// as a pair to decide beside the matcher's; no other examiner does, nor anyone once the examination has passed.
+	other := user("other", auth.Access{ExaminesFacial: true})
+	review := openTask(t, sqlDB, "2026.0001", analyses.FacialReview)
+	if _, err := sqlDB.Exec(`INSERT INTO analysis_assignments (case_analysis_id, user_id, method, assigned_by, step)
+		VALUES ($1, $2, 'MANUAL', $2, 'VERIFICATOR')`, review, examiner.ID); err != nil {
+		t.Fatal(err)
+	}
+	call := func(u auth.UserProfile, method, path, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		token, err := IssueToken(u, testJWTSecret)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request := httptest.NewRequest(method, path, bytes.NewBufferString(body))
+		request.Header.Set("Authorization", "Bearer "+token)
+		request.Header.Set("Content-Type", "application/json")
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, request)
+		return recorder
+	}
+	reviewPath := fmt.Sprintf("/api/cases/2026.0001/analyses/%d", review)
+	searchPath := fmt.Sprintf("%s/traces/%d/face-search", reviewPath, trace)
+	found := read(call(examiner, http.MethodPost, searchPath, `{"minSimilarity": 0.4}`))
+	if len(found.Persons) != 1 || found.Persons[0].PersonID != "P-1" {
+		t.Fatalf("the examiner's search: %+v", found)
+	}
+	if r := call(other, http.MethodPost, searchPath, `{}`); r.Code != http.StatusForbidden && r.Code != http.StatusNotFound {
+		t.Errorf("an examiner not holding the review: %d", r.Code)
+	}
+	var file int64
+	if err := sqlDB.QueryRow(`SELECT f.id FROM identity_files f JOIN identity_registers r ON r.id = f.register_id WHERE r.register_number = 'R-1'`).Scan(&file); err != nil {
+		t.Fatal(err)
+	}
+	pair := fmt.Sprintf(`{"pairs": [{"featureA": "TRACE:%d#feature", "featureB": "%d"}]}`, trace, file)
+	if r := call(examiner, http.MethodPost, reviewPath+"/examiner-pairs", pair); r.Code != http.StatusNoContent {
+		t.Fatalf("adding the pair: %d %s", r.Code, r.Body)
+	}
+	var sheet struct {
+		Pairs []struct {
+			FeatureA string `json:"featureA"`
+			FeatureB string `json:"featureB"`
+		} `json:"pairs"`
+	}
+	if r := call(examiner, http.MethodGet, reviewPath+"/pairs", ""); r.Code != http.StatusOK || json.Unmarshal(r.Body.Bytes(), &sheet) != nil || len(sheet.Pairs) != 1 {
+		t.Fatalf("the review's pairs: %d %s", r.Code, r.Body)
+	}
+	if _, err := sqlDB.Exec(`UPDATE case_analyses SET stage = 'VERIFICATION' WHERE id = $1`, review); err != nil {
+		t.Fatal(err)
+	}
+	if r := call(examiner, http.MethodPost, searchPath, `{}`); r.Code != http.StatusConflict {
+		t.Errorf("a search after the examination: %d", r.Code)
+	}
+
 	var logged int
 	if err := sqlDB.QueryRow(`SELECT COUNT(*) FROM access_log WHERE kind = 'FACE_SEARCH' AND subject = '2026.0001' AND username = 'analyst'`).Scan(&logged); err != nil || logged != 4 {
 		t.Fatalf("logged %d face searches on the case, %v", logged, err)

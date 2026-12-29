@@ -340,8 +340,10 @@ export interface TraceFaceSearchResults extends FaceSearchResults {
 
 /** Intelligence: the enrolled persons and other cases' faces resembling a case's face, at or above minSimilarity
  * (the matcher's review threshold when omitted). Logged as a face search on the case; it decides nothing. */
-export async function searchFromTrace(caseId: string, traceId: number, minSimilarity?: number): Promise<TraceFaceSearchResults> {
-  return requestApi<TraceFaceSearchResults>(`/cases/${encodeURIComponent(caseId)}/traces/${traceId}/face-search`, {
+export async function searchFromTrace(caseId: string, traceId: number, minSimilarity?: number, analysisId?: number): Promise<TraceFaceSearchResults> {
+  // Through a review, its first examiner searches too (api.ExaminerFaceSearchHandler).
+  const path = analysisId === undefined ? `traces/${traceId}/face-search` : `analyses/${analysisId}/traces/${traceId}/face-search`;
+  return requestApi<TraceFaceSearchResults>(`/cases/${encodeURIComponent(caseId)}/${path}`, {
     method: "POST",
     headers: { ...authHeaders(), "Content-Type": "application/json" },
     body: JSON.stringify(minSimilarity === undefined ? {} : { minSimilarity }),

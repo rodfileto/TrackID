@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router";
 import BackLink from "../components/common/BackLink";
 import { toast } from "sonner";
@@ -16,7 +16,9 @@ import {
   assessTrace,
   conclusionDecision,
   conclusions,
+  addExaminerPairs,
   addToComparison,
+  removeExaminerPair,
   getWorksheet,
   listCaseAnalyses,
   saveDraft,
@@ -35,6 +37,8 @@ import {
 import { listCaseMaterial, type MaterialTrace } from "../services/requests";
 import AnalysisMaterialPanel from "../components/analyses/AnalysisMaterialPanel";
 import type { TraceLink } from "../services/cases";
+import TraceFaceSearchModal from "../components/cases/TraceFaceSearchModal";
+import { extension } from "../extensions";
 
 function pairKey(p: { featureA: string; featureB: string }): string {
   return `${p.featureA}|${p.featureB}`;
@@ -58,25 +62,32 @@ function settledDecision(pair: PairView): string {
   return first && second && first.decision === second.decision && first.conclusion === second.conclusion ? second.decision : "";
 }
 
-/** The pairs of one questioned face, in the worksheet's order, with each pair's number in the whole list. */
+/** The pairs of one questioned face, in the worksheet's order, with each pair's number in the whole list. A face
+ * the matcher found no one for has none, and is still listed: its examiner may search for it. */
 interface FaceGroup {
   key: string;
+  /** The case's face, when the viewer may see the case's material. */
+  face?: MaterialTrace;
   pairs: { pair: PairView; index: number }[];
 }
 
-function groupByFace(pairs: PairView[]): FaceGroup[] {
+function groupByFace(pairs: PairView[], faces: MaterialTrace[]): FaceGroup[] {
   const groups: FaceGroup[] = [];
   const byKey = new Map<string, FaceGroup>();
+  const group = (key: string, face?: MaterialTrace) => {
+    let g = byKey.get(key);
+    if (!g) {
+      g = { key, face, pairs: [] };
+      byKey.set(key, g);
+      groups.push(g);
+    }
+    return g;
+  };
   pairs.forEach((pair, index) => {
     const key = pair.questioned.featureId ?? pairKey(pair);
-    let group = byKey.get(key);
-    if (!group) {
-      group = { key, pairs: [] };
-      byKey.set(key, group);
-      groups.push(group);
-    }
-    group.pairs.push({ pair, index });
+    group(key, faces.find((f) => f.featureId === key)).pairs.push({ pair, index });
   });
+  for (const face of faces) group(face.featureId, face);
   return groups;
 }
 
@@ -96,6 +107,7 @@ function PairCard({
   material,
   canAssess,
   canCompare,
+  canRemove,
   onDecide,
   onAssess,
   onCompared,
@@ -116,7 +128,9 @@ function PairCard({
   canAssess: boolean;
   /** A coordinator, on a review's pair: it may be sent on to the case's comparison. */
   canCompare: boolean;
-  /** Called after the pair was added to a comparison, or one was opened with it. */
+  /** The review's first examiner, examining, on a pair they added themselves: it may be taken back. */
+  canRemove: boolean;
+  /** Called after the pair was added to a comparison, one was opened with it, or it was taken back. */
   onCompared: () => void;
   onDecide: (pair: PairView, decision: DecisionValue, notes: string, conclusion?: Conclusion) => Promise<void>;
   onAssess: (traceId: number, suitability: Suitability) => Promise<void>;
@@ -148,6 +162,18 @@ function PairCard({
       await onDecide(pair, decision, notes, conclusion);
     } finally {
       setSaving(false);
+    }
+  }
+  // A pair the examiner added and nothing was decided on goes back out of the review.
+  async function remove() {
+    setComparing(true);
+    try {
+      await removeExaminerPair(caseId, analysisId, { featureA: pair.featureA, featureB: pair.featureB });
+      onCompared();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("analyses.saveError"));
+    } finally {
+      setComparing(false);
     }
   }
   const buttonClass = (selected: boolean, decision: DecisionValue) =>
@@ -189,6 +215,16 @@ function PairCard({
           <Badge size="sm" color="warning">
             {t("analyses.disputed")}
           </Badge>
+        )}
+        {!blind && !comparison && modality === "FACIAL" && !pair.systemDecision && (
+          <Badge size="sm" color="info">
+            {t("analyses.addedByExaminer")}
+          </Badge>
+        )}
+        {canRemove && !pair.systemDecision && !pair.draft && pair.decisions.length === 0 && (
+          <button type="button" disabled={comparing} onClick={() => void remove()} className="ml-auto text-xs text-gray-500 hover:text-error-500 disabled:opacity-50">
+            {t("analyses.removePair")}
+          </button>
         )}
         {canCompare && settledDecision(pair) !== "NEGATIVE" && (
           <Button size="sm" variant="outline" className="ml-auto" disabled={comparing} onClick={() => void compare()}>
@@ -307,6 +343,8 @@ export default function AnalysisWorkspace() {
   const [material, setMaterial] = useState<MaterialTrace[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // The questioned face whose search dialog is open.
+  const [searchFor, setSearchFor] = useState<MaterialTrace | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -385,6 +423,21 @@ export default function AnalysisWorkspace() {
   const facesGrouped = !blind && worksheet?.type === "FACIAL_REVIEW";
   // The coordinator sends a review's pair on to the comparison from here (it was the case page's identities card).
   const canCompare = facesGrouped && isCoordinator;
+  // The review's first examiner, while examining, searches the register from a face and adds what they find to the
+  // review (analyses.AddExaminerPairs): the matcher's candidates are where the review starts, not all it may hold.
+  const canAdd = facesGrouped && worksheet?.status === "OPEN" && worksheet?.stage === "EXAMINATION" && worksheet?.yourStep === "VERIFICATOR";
+  const questionedFaces = facesGrouped ? material.filter((m) => m.role === "QUESTIONED") : [];
+  const pairedWith = (featureId: string) =>
+    (worksheet?.pairs ?? []).filter((p) => p.questioned.featureId === featureId).map((p) => p.counterpart.featureId ?? "");
+  async function addPair(face: MaterialTrace, counterpart: string) {
+    try {
+      await addExaminerPairs(caseId, id, [{ featureA: face.featureId, featureB: counterpart }]);
+      toast.success(t("analyses.pairAddedToReview"));
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("analyses.saveError"));
+    }
+  }
   const materialByFeature = new Map(material.map((m) => [m.featureId, m]));
   const showReport = !blind && !!analysis && (analysis.stage === "REPORT" || analysis.status === "CLOSED");
   // The first examiner of a fingerprint examination marks the material and lists the pairs while
@@ -463,19 +516,26 @@ export default function AnalysisWorkspace() {
             <AnalysisMaterialPanel caseId={caseId} analysisId={id} material={material} pairs={worksheet.pairs} onChanged={load} />
           )}
 
-          {worksheet.pairs.length === 0 ? (
+          {worksheet.pairs.length === 0 && questionedFaces.length === 0 ? (
             <p className="text-sm text-gray-500 dark:text-gray-400">
               {worksheet.type === "CRIME_SCENE_EXAMINATION" ? t("analyses.noPairsScene") : t("analyses.noPairs")}
             </p>
           ) : (
-            (facesGrouped ? groupByFace(worksheet.pairs) : [{ key: "all", pairs: worksheet.pairs.map((pair, index) => ({ pair, index })) }]).map((group) => {
+            (facesGrouped
+              ? groupByFace(worksheet.pairs, questionedFaces)
+              : [{ key: "all", face: undefined, pairs: worksheet.pairs.map((pair, index) => ({ pair, index })) }]
+            ).map((group) => {
               const leads = group.pairs.filter(({ pair }) => settledDecision(pair) === "POSITIVE").length;
               const open = group.pairs.filter(({ pair }) => settledDecision(pair) === "").length;
               return (
                 <section key={group.key} className="space-y-4">
                   {facesGrouped && (
                     <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 pb-2 dark:border-gray-800">
-                      <h3 className="text-base font-medium text-gray-800 dark:text-white/90">{describe(group.pairs[0].pair.questioned, t, "FACIAL")}</h3>
+                      <h3 className="text-base font-medium text-gray-800 dark:text-white/90">
+                        {group.pairs.length > 0
+                          ? describe(group.pairs[0].pair.questioned, t, "FACIAL")
+                          : t(traceKey("FACIAL"), { traceId: group.face?.traceId ?? "?", caseId })}
+                      </h3>
                       <Badge size="sm" color="light">
                         {t("analyses.faceGroup.candidates", { count: group.pairs.length })}
                       </Badge>
@@ -489,8 +549,31 @@ export default function AnalysisWorkspace() {
                           {t("analyses.faceGroup.open", { count: open })}
                         </Badge>
                       )}
+                      {canAdd && group.face && (
+                        <Button size="sm" variant="outline" className="ml-auto" onClick={() => setSearchFor(group.face ?? null)}>
+                          {t("analyses.searchRegister")}
+                        </Button>
+                      )}
                     </div>
                   )}
+                  {facesGrouped && group.pairs.length === 0 && (
+                    <p className="text-sm text-gray-500 dark:text-gray-400">{t(canAdd ? "analyses.faceGroup.noneSearch" : "analyses.faceGroup.none")}</p>
+                  )}
+                  {facesGrouped &&
+                    group.face &&
+                    (extension.reviewFacePanels ?? []).map((Panel, panelIndex) => (
+                      <Suspense key={panelIndex} fallback={null}>
+                        <Panel
+                          caseId={caseId}
+                          analysisId={id}
+                          traceId={group.face!.traceId}
+                          featureId={group.face!.featureId}
+                          canAdd={canAdd}
+                          paired={pairedWith(group.face!.featureId)}
+                          onChanged={() => void load()}
+                        />
+                      </Suspense>
+                    ))}
                   {group.pairs.map(({ pair, index }) => (
                     <PairCard
                       key={pairKey(pair)}
@@ -505,6 +588,7 @@ export default function AnalysisWorkspace() {
                       material={materialByFeature.get(pair.questioned.featureId ?? "")}
                       canAssess={canAssess}
                       canCompare={canCompare}
+                      canRemove={canAdd}
                       onDecide={onDecide}
                       onAssess={onAssess}
                       onCompared={() => void load()}
@@ -515,6 +599,20 @@ export default function AnalysisWorkspace() {
             })
           )}
         </div>
+      )}
+
+      {searchFor && (
+        <TraceFaceSearchModal
+          caseId={caseId}
+          traceId={searchFor.traceId}
+          label={t(traceKey("FACIAL"), { traceId: searchFor.traceId, caseId })}
+          onClose={() => setSearchFor(null)}
+          review={{
+            analysisId: id,
+            paired: new Set(pairedWith(searchFor.featureId).map(Number).filter((n) => Number.isInteger(n) && n > 0)),
+            onAdd: (identityFileId) => addPair(searchFor, String(identityFileId)),
+          }}
+        />
       )}
     </>
   );

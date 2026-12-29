@@ -263,6 +263,9 @@ func NewRouter(deps Dependencies) *gin.Engine {
 	oneCase.GET("analyses/:analysisId/pairs", AnalysisWorksheetHandler(deps.DB))
 	oneCase.POST("analyses/:analysisId/examiner-pairs", AddExaminerPairsHandler(deps.DB))
 	oneCase.DELETE("analyses/:analysisId/examiner-pairs", RemoveExaminerPairHandler(deps.DB))
+	// The first examiner of a facial review searches the register from one of the case's faces, at a threshold of
+	// their own, for candidates to add beside the matcher's: logged as a face search on the case, as intelligence's.
+	oneCase.POST("analyses/:analysisId/traces/:traceId/face-search", ExaminerFaceSearchHandler(deps.DB), LogAccess(deps.DB, accessFaceSearch, "caseId"), SearchByTraceHandler(deps.DB))
 	oneCase.PUT("analyses/:analysisId/suitability", AssessTraceHandler(deps.DB))
 	oneCase.GET("analyses/:analysisId/pairs/image", PairImageHandler(deps.DB, deps.Storage))
 	oneCase.PUT("analyses/:analysisId/decisions", SaveDraftHandler(deps.DB))

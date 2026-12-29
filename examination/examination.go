@@ -3,7 +3,8 @@
 // biometric_decisions and moves the analysis to its next stage.
 //
 // The pairs of a FACIAL_REVIEW are the matcher's candidates for the case's faces -- every SYSTEM
-// decision touching one -- and those of a comparison (facial or fingerprint) the pairs the
+// decision touching one -- and, after them, those its first examiner added from a search of their
+// own (analyses.AddExaminerPairs); those of a comparison (facial or fingerprint) the pairs the
 // coordinator listed. Either
 // way only pairs whose other side is an enrolled person or another face of the same case are
 // examined: pairs across cases are not distributed yet. At the INCONSISTENCE stage the pairs are
@@ -169,6 +170,28 @@ func scope(ctx context.Context, q *db.Queries, t analyses.Target) ([]candidate, 
 			// NEGATIVE, from cmd/bulk-match apply) is no longer a candidate.
 			if inScope(p) && system[p].decision != "NEGATIVE" {
 				out = append(out, system[p])
+			}
+		}
+		// Then the pairs the examiner added, in the order they did: with the matcher's score when it has one
+		// (a pair it left below its cutoff), and none otherwise.
+		listed, err := q.ListAnalysisPairs(ctx, t.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		has := map[Pair]bool{}
+		for _, c := range out {
+			has[c.pair] = true
+		}
+		for _, r := range listed {
+			p := Pair{r.FeatureAID, r.FeatureBID}
+			if has[p] || !inScope(p) {
+				continue
+			}
+			has[p] = true
+			if c, ok := system[p]; ok {
+				out = append(out, c)
+			} else {
+				out = append(out, candidate{pair: p})
 			}
 		}
 	}

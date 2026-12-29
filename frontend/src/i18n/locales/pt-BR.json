@@ -851,7 +851,13 @@
     "readOnlyHint": "Você está consultando esta análise; não é sua vez de decidir.",
     "noPairs": "Não há pares a decidir nesta análise.",
     "noImage": "Sem imagem",
+    "addedByExaminer": "Incluído pelo perito",
+    "removePair": "Retirar da revisão",
+    "pairAddedToReview": "Incluído na revisão",
+    "searchRegister": "Pesquisar nos documentos",
     "faceGroup": {
+      "none": "O comparador automático não encontrou candidato para esta face.",
+      "noneSearch": "O comparador automático não encontrou candidato para esta face. Pesquise nos documentos com um limiar seu para procurar além.",
       "candidates_one": "{{count}} candidato",
       "candidates_other": "{{count}} candidatos",
       "leads_one": "{{count}} positivo",
@@ -2197,6 +2203,10 @@
     "cases_other": "{{count}} rostos de outros casos",
     "noCases": "Nenhum rosto de outro caso a partir deste limiar.",
     "error": "Não foi possível pesquisar a partir deste rosto.",
+    "leadReview": "Quem se parece com esta face entre as pessoas cadastradas, a partir do limiar escolhido. O comparador automático mantém o seu limiar: inclua na revisão quem deve ser decidido com os candidatos dele. A pesquisa fica registrada.",
+    "addToReview": "Incluir na revisão",
+    "adding": "Incluindo…",
+    "inReview": "Na revisão",
     "open": "Pesquisar no TrackID"
   },
   "follow": {

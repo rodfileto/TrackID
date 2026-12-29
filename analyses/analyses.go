@@ -73,6 +73,14 @@ func (t Type) ExaminerPairs() bool {
 	return t == FingerprintComparison || t == CrimeSceneExamination
 }
 
+// ExaminerAdds reports whether the first examiner of an analysis of type t may add pairs to it while examining: the
+// examinations whose examiner lists them (ExaminerPairs), and a facial review, whose pairs are the matcher's
+// candidates and, beside them, those its examiner found by a search of their own (a lower threshold, another
+// system) and wants decided with the rest.
+func (t Type) ExaminerAdds() bool {
+	return t.ExaminerPairs() || t == FacialReview
+}
+
 // GradedConclusion reports whether the decisions of an analysis of type t carry a level on the
 // laudo's conclusion scale (cluster.Conclusion): a facial comparison's do; a fingerprint
 // comparison concludes positive, negative or inconclusive.
@@ -436,7 +444,7 @@ func AddPairs(ctx context.Context, sqlDB *sql.DB, caseID string, analysisID int6
 	if err != nil {
 		return err
 	}
-	if !t.Type.Comparison() {
+	if !t.Type.Comparison() && !t.Type.ExaminerAdds() {
 		return ErrNotComparison
 	}
 	if t.Status != StatusOpen || t.Stage != StageExamination {
@@ -689,7 +697,7 @@ func examinerOfPairs(ctx context.Context, q *db.Queries, caseID string, analysis
 	if err != nil {
 		return Target{}, err
 	}
-	if !t.Type.ExaminerPairs() {
+	if !t.Type.ExaminerAdds() {
 		return Target{}, ErrNotExaminerPairs
 	}
 	if t.Status != StatusOpen || t.Stage != StageExamination {
@@ -701,9 +709,16 @@ func examinerOfPairs(ctx context.Context, q *db.Queries, caseID string, analysis
 	return t, nil
 }
 
-// AddExaminerPairs is the first examiner of a fingerprint examination listing pairs while examining
-// (docs/scene-examination-plan.md, decision 6): a lift they marked against a reference they marked
-// or brought in.
+// CanSearch checks that user is the first examiner of an analysis they may add pairs to, working it at its
+// examination stage: who may search the register from one of the case's faces for more candidates. The blind steps
+// never can.
+func CanSearch(ctx context.Context, q *db.Queries, caseID string, analysisID int64, user auth.UserProfile) (Target, error) {
+	return examinerOfPairs(ctx, q, caseID, analysisID, user)
+}
+
+// AddExaminerPairs is the first examiner listing pairs while examining: of a fingerprint examination
+// (docs/scene-examination-plan.md, decision 6), a lift they marked against a reference they marked or brought in;
+// of a facial review, a candidate they found beside the matcher's.
 func AddExaminerPairs(ctx context.Context, sqlDB *sql.DB, caseID string, analysisID int64, user auth.UserProfile, pairs []Pair) error {
 	if _, err := examinerOfPairs(ctx, db.New(sqlDB), caseID, analysisID, user); err != nil {
 		return err

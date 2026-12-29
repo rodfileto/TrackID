@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "../ui/table";
@@ -48,10 +49,13 @@ export function ResultsTable({
   results,
   emptyMessage,
   showSimilarity,
+  action,
 }: {
   results: PersonSearchResult[] | PersonFaceSearchResult[];
   emptyMessage: string;
   showSimilarity: boolean;
+  /** A last column of the caller's own for each face search result, such as a button. */
+  action?: (result: PersonFaceSearchResult) => ReactNode;
 }) {
   const { t } = useTranslation();
   return (
@@ -100,6 +104,7 @@ export function ResultsTable({
                   {t("personLookup.columns.similarity")}
                 </TableCell>
               )}
+              {action && <TableCell isHeader className="px-5 py-3">{""}</TableCell>}
             </TableRow>
           </TableHeader>
           <TableBody className="divide-y divide-gray-100 dark:divide-white/[0.05]">
@@ -141,13 +146,14 @@ export function ResultsTable({
                     {((result as PersonFaceSearchResult).similarity * 100).toFixed(1)}%
                   </TableCell>
                 )}
+                {action && <TableCell className="px-4 py-3 text-end text-theme-sm">{action(result as PersonFaceSearchResult)}</TableCell>}
               </TableRow>
             ))}
 
             {results.length === 0 && (
               <TableRow>
                 <TableCell
-                  colSpan={showSimilarity ? 6 : 4}
+                  colSpan={(showSimilarity ? 6 : 4) + (action ? 1 : 0)}
                   className="px-5 py-8 text-center text-gray-500 dark:text-gray-400"
                 >
                   {emptyMessage}

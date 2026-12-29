@@ -851,7 +851,13 @@
     "readOnlyHint": "You are viewing this analysis; it is not your turn to decide.",
     "noPairs": "There are no pairs to decide in this analysis.",
     "noImage": "No image",
+    "addedByExaminer": "Added by the examiner",
+    "removePair": "Remove from the review",
+    "pairAddedToReview": "Added to the review",
+    "searchRegister": "Search the register",
     "faceGroup": {
+      "none": "The automatic matcher found no candidate for this face.",
+      "noneSearch": "The automatic matcher found no candidate for this face. Search the register at a threshold of your own to look further.",
       "candidates_one": "{{count}} candidate",
       "candidates_other": "{{count}} candidates",
       "leads_one": "{{count}} positive",
@@ -2197,6 +2203,10 @@
     "cases_other": "{{count}} faces of other cases",
     "noCases": "No face of another case from this threshold.",
     "error": "Could not search from this face.",
+    "leadReview": "Who resembles this face among the enrolled persons, from the threshold chosen. The automatic matcher keeps its own threshold: add to the review whoever should be decided with its candidates. The search is logged.",
+    "addToReview": "Add to the review",
+    "adding": "Adding…",
+    "inReview": "In the review",
     "open": "Search in TrackID"
   },
   "follow": {
