@@ -6,21 +6,14 @@ import TraceFaceSearchModal from "./TraceFaceSearchModal";
 import CodificationVersionsModal from "./CodificationVersionsModal";
 import ComponentCard from "../common/ComponentCard";
 import Button from "../ui/button/Button";
-import {
-  ImageViewer,
-  type ImageViewerHandle,
-} from "../ui/image-viewer/ImageViewer";
 import FileDropzone from "../common/FileDropzone";
 import MaterialOriginPicker from "./MaterialOriginPicker";
 import { originChosen, type MaterialOrigin } from "../../services/collections";
 import { EVIDENCE_FILES } from "../common/fileTypes";
 import TraceEditor, { type TraceBox } from "./TraceEditor";
 import CaseClusters from "./CaseClusters";
-import CaseIdentityDecisions from "./CaseIdentityDecisions";
 import {
   addEvidence,
-  compareFaces,
-  CompareFacesError,
   createTraces,
   deleteEvidence,
   deleteTrace,
@@ -29,9 +22,7 @@ import {
   listCaseClusters,
   listTraces,
   type CaseCluster,
-  type EmbeddingSource,
   type Evidence,
-  type FaceComparison,
   type FaceProposal,
   type Trace,
 } from "../../services/cases";
@@ -51,9 +42,6 @@ interface FacialCaseWorkspaceProps {
   /** The user may change the case (holds one of its analyses): save versions, choose one. */
   canWrite?: boolean;
 }
-
-/** Slot index into the comparison region: 0 = left, 1 = right. */
-type SlotIds = [number | null, number | null];
 
 /** A detected box counts as already marked when it overlaps an existing box
  * this much -- re-running detection on a reviewed photo proposes nothing new. */
@@ -191,151 +179,6 @@ function EvidenceThumb({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Machine score
-// ─────────────────────────────────────────────────────────────────────────────
-
-const EMBEDDING_SOURCE_LABEL_KEYS: Record<EmbeddingSource, string> = {
-  stored: "facial.source.stored",
-  codification_image: "facial.source.codificationImage",
-  evidence: "facial.source.evidence",
-};
-
-/** Order-insensitive: the score is symmetric, so a swap keeps it valid. */
-function pairKey(left: number, right: number): string {
-  return [left, right].sort((a, b) => a - b).join("-");
-}
-
-function MachineScore({
-  result,
-  slotIds,
-}: {
-  result: FaceComparison;
-  slotIds: SlotIds;
-}) {
-  const { t } = useTranslation();
-  const similarity = Math.max(-1, Math.min(1, result.similarity));
-  const sourceLabel = (codificationId: number | null) => {
-    const face = result.faces.find((f) => f.codificationId === codificationId);
-    return face ? t(EMBEDDING_SOURCE_LABEL_KEYS[face.source]) : "—";
-  };
-
-  return (
-    <div className="rounded-xl border border-gray-200 px-4 py-3 dark:border-white/[0.05]">
-      <div className="flex items-baseline justify-between gap-4">
-        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-          {t("facial.machineScore")}
-        </span>
-        <span className="font-mono text-2xl font-semibold text-gray-800 dark:text-white/90">
-          {similarity.toFixed(3)}
-        </span>
-      </div>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-white/[0.06]">
-        <div
-          className="h-full rounded-full bg-brand-500"
-          style={{ width: `${Math.max(0, similarity) * 100}%` }}
-        />
-      </div>
-      <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-        {t("facial.cosineHint", { model: result.modelVersion })}
-      </p>
-      <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
-        A: {sourceLabel(slotIds[0])} · B: {sourceLabel(slotIds[1])}
-      </p>
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Comparison pane
-// ─────────────────────────────────────────────────────────────────────────────
-
-function ComparePane({
-  slot,
-  face,
-  onClear,
-  onVersions,
-  onSearch,
-}: {
-  slot: string;
-  face: CodificationThumbnail | null;
-  onClear: () => void;
-  /** Opens the versions of the face (rendered codifications, the one used for recognition). */
-  onVersions: (face: CodificationThumbnail) => void;
-  /** Intelligence: searches TrackID from the face at an adjustable threshold; absent for anyone else. */
-  onSearch?: (face: CodificationThumbnail) => void;
-}) {
-  const { t } = useTranslation();
-  const viewerRef = useRef<ImageViewerHandle>(null);
-
-  return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-gray-200 dark:border-white/[0.05]">
-      <div className="flex items-center justify-between gap-2 border-b border-gray-100 px-3 py-2 dark:border-white/[0.05]">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-gray-100 text-xs font-medium text-gray-600 dark:bg-white/[0.06] dark:text-gray-300">
-            {slot}
-          </span>
-          {face ? (
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-medium text-gray-800 dark:text-white/90">
-                {codificationLabel(face.codification)}
-              </span>
-              <span className="block truncate text-xs text-gray-400 dark:text-gray-500">
-                {face.codification.evidenceFilename}
-              </span>
-            </span>
-          ) : (
-            <span className="text-sm text-gray-400 dark:text-gray-500">
-              {t("facial.empty")}
-            </span>
-          )}
-        </div>
-
-        {face && (
-          <div className="flex shrink-0 items-center gap-3">
-            {onSearch && (
-              <button
-                type="button"
-                onClick={() => onSearch(face)}
-                className="text-xs text-brand-500 hover:text-brand-600"
-              >
-                {t("traceSearch.open")}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => onVersions(face)}
-              className="text-xs text-brand-500 hover:text-brand-600"
-            >
-              {t("versions.open")}
-            </button>
-            <button
-              type="button"
-              onClick={onClear}
-              className="text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-            >
-              {t("common.clear")}
-            </button>
-          </div>
-        )}
-      </div>
-
-      {face ? (
-        <ImageViewer
-          ref={viewerRef}
-          src={face.thumbnailUrl}
-          showFilters
-          className="h-[46vh] w-full"
-        />
-      ) : (
-        <p className="flex h-[46vh] items-center justify-center px-4 text-center text-sm text-gray-400 dark:text-gray-500">
-          {t("facial.pickFace")}
-        </p>
-      )}
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // FacialCaseWorkspace
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -404,12 +247,6 @@ export default function FacialCaseWorkspace({
     };
   }, [caseId, refreshKey, t]);
 
-  const [slotIds, setSlotIds] = useState<SlotIds>([null, null]);
-  const [comparison, setComparison] = useState<{
-    key: string;
-    result: FaceComparison;
-  } | null>(null);
-  const [scoring, setScoring] = useState(false);
   const [deletingTraceId, setDeletingTraceId] = useState<number | null>(null);
 
   const selectedEvidence =
@@ -543,71 +380,6 @@ export default function FacialCaseWorkspace({
   const versionedTraces = new Set(
     faces.filter((f) => faces.some((o) => o.codification.traceId === f.codification.traceId && o.codification.id !== f.codification.id)).map((f) => f.codification.traceId),
   );
-  const slotFaces = slotIds.map((id) =>
-    id === null ? null : (faces.find((f) => f.codification.id === id) ?? null),
-  );
-
-  function assignToSlot(codificationId: number) {
-    setSlotIds(([left, right]) => {
-      if (left === codificationId || right === codificationId) {
-        return [left, right];
-      }
-      if (left === null) return [codificationId, right];
-      if (right === null) return [left, codificationId];
-      // Both taken: keep the most recent pick on the right, shift the other
-      // one left, so "compare the next face against this one" keeps working.
-      return [right, codificationId];
-    });
-  }
-
-  const bothSlotsFilled = slotIds[0] !== null && slotIds[1] !== null;
-  const currentComparison =
-    comparison &&
-    slotIds[0] !== null &&
-    slotIds[1] !== null &&
-    comparison.key === pairKey(slotIds[0], slotIds[1])
-      ? comparison.result
-      : null;
-
-  async function handleMachineScore() {
-    const [left, right] = slotIds;
-    if (left === null || right === null) return;
-    setScoring(true);
-    try {
-      const result = await compareFaces(caseId, [left, right]);
-      setComparison({ key: pairKey(left, right), result });
-    } catch (err) {
-      if (err instanceof CompareFacesError && err.codificationId !== undefined) {
-        const slot = err.codificationId === left ? "A" : "B";
-        const face = slotFaces.find(
-          (f) => f?.codification.id === err.codificationId,
-        );
-        toast.error(
-          t("facial.noFaceInSlot", {
-            slot,
-            label: face ? ` (${codificationLabel(face.codification)})` : "",
-          }),
-        );
-      } else {
-        toast.error(
-          err instanceof Error ? err.message : t("facial.compareError"),
-        );
-      }
-    } finally {
-      setScoring(false);
-    }
-  }
-
-  function clearSlot(index: 0 | 1) {
-    setSlotIds(([left, right]) =>
-      index === 0 ? [null, right] : [left, null],
-    );
-  }
-
-  function swapSlots() {
-    setSlotIds(([left, right]) => [right, left]);
-  }
-
   async function handleSaveTraces() {
     const evidenceId = selectedEvidenceId;
     if (evidenceId === null || unsavedTraces.length === 0) return;
@@ -650,10 +422,6 @@ export default function FacialCaseWorkspace({
         face.codification.evidenceFileId,
         face.codification.traceId,
       );
-      setSlotIds(([left, right]) => [
-        left === face.codification.id ? null : left,
-        right === face.codification.id ? null : right,
-      ]);
       setSavedBoxes((current) =>
         current.filter((trace) => trace.id !== String(face.codification.traceId)),
       );
@@ -959,19 +727,14 @@ export default function FacialCaseWorkspace({
         {!facesLoading && !facesError && faces.length > 0 && (
           <div className="grid max-h-[46vh] grid-cols-3 gap-3 overflow-y-auto pr-1 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
             {faces.map((face) => {
-              const slotIndex = slotIds.indexOf(face.codification.id);
               return (
                 <div
                   key={face.codification.id}
-                  className={`group relative overflow-hidden rounded-xl border transition-colors ${
-                    slotIndex >= 0
-                      ? "border-brand-500"
-                      : "border-gray-200 hover:border-brand-300 dark:border-white/[0.05] dark:hover:border-brand-800"
-                  }`}
+                  className="group relative overflow-hidden rounded-xl border border-gray-200 transition-colors hover:border-brand-300 dark:border-white/[0.05] dark:hover:border-brand-800"
                 >
                   <button
                     type="button"
-                    onClick={() => assignToSlot(face.codification.id)}
+                    onClick={() => setVersionsFor(face)}
                     className="block w-full text-left"
                   >
                     <span className="block aspect-square w-full overflow-hidden bg-gray-100 dark:bg-white/[0.05]">
@@ -993,19 +756,24 @@ export default function FacialCaseWorkspace({
                       )}
                     </span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setVersionsFor(face)}
-                    className="block px-2 pb-1.5 text-[11px] font-medium text-brand-500 hover:text-brand-600"
-                  >
-                    {t("versions.open")}
-                  </button>
-
-                  {slotIndex >= 0 && (
-                    <span className="absolute left-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded bg-brand-500 text-xs font-medium text-white">
-                      {slotIndex === 0 ? "A" : "B"}
-                    </span>
-                  )}
+                  <span className="flex flex-wrap gap-x-2 px-2 pb-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setVersionsFor(face)}
+                      className="text-[11px] font-medium text-brand-500 hover:text-brand-600"
+                    >
+                      {t("versions.open")}
+                    </button>
+                    {isIntelligence && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchFor(face)}
+                        className="text-[11px] font-medium text-brand-500 hover:text-brand-600"
+                      >
+                        {t("traceSearch.open")}
+                      </button>
+                    )}
+                  </span>
 
                   <button
                     type="button"
@@ -1023,70 +791,14 @@ export default function FacialCaseWorkspace({
         )}
       </ComponentCard>
 
-      <ComponentCard
-        title={t("facial.comparison")}
-        desc={t("facial.comparisonDesc")}
-        collapsible
-      >
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <ComparePane
-            slot="A"
-            face={slotFaces[0]}
-            onClear={() => clearSlot(0)}
-            onVersions={setVersionsFor}
-            onSearch={isIntelligence ? setSearchFor : undefined}
-          />
-          <ComparePane
-            slot="B"
-            face={slotFaces[1]}
-            onClear={() => clearSlot(1)}
-            onVersions={setVersionsFor}
-            onSearch={isIntelligence ? setSearchFor : undefined}
-          />
-        </div>
-        {searchFor && (
-          <TraceFaceSearchModal
-            caseId={caseId}
-            traceId={searchFor.codification.traceId}
-            label={codificationLabel(searchFor.codification)}
-            onClose={() => setSearchFor(null)}
-          />
-        )}
-
-        {currentComparison && (
-          <MachineScore result={currentComparison} slotIds={slotIds} />
-        )}
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button
-            size="sm"
-            onClick={handleMachineScore}
-            disabled={!bothSlotsFilled || scoring}
-          >
-            {scoring ? t("facial.scoring") : t("facial.machineScore")}
-          </Button>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={swapSlots}
-              disabled={slotIds[0] === null && slotIds[1] === null}
-              className="text-xs text-gray-500 hover:text-gray-700 disabled:opacity-40 dark:text-gray-400 dark:hover:text-gray-300"
-            >
-              {t("facial.swap")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setSlotIds([null, null])}
-              disabled={slotIds[0] === null && slotIds[1] === null}
-              className="text-xs text-gray-500 hover:text-gray-700 disabled:opacity-40 dark:text-gray-400 dark:hover:text-gray-300"
-            >
-              {t("facial.clearBoth")}
-            </button>
-          </div>
-        </div>
-      </ComponentCard>
-
-      <CaseIdentityDecisions caseId={caseId} faces={faces} refreshKey={refreshKey} onPairAdded={onAnalysisOpened} />
+      {searchFor && (
+        <TraceFaceSearchModal
+          caseId={caseId}
+          traceId={searchFor.codification.traceId}
+          label={codificationLabel(searchFor.codification)}
+          onClose={() => setSearchFor(null)}
+        />
+      )}
 
       {versionsFor && (
         <CodificationVersionsModal

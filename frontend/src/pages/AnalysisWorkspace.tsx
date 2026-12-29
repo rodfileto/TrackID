@@ -16,6 +16,7 @@ import {
   assessTrace,
   conclusionDecision,
   conclusions,
+  addToComparison,
   getWorksheet,
   listCaseAnalyses,
   saveDraft,
@@ -46,6 +47,39 @@ function describe(face: TraceLink, t: (key: string, opts?: Record<string, unknow
   return t(traceKey(modality), { traceId: face.traceId ?? "?", caseId: face.caseId ?? "?" });
 }
 
+/** What a pair's decisions settle in this analysis, as the server does (reports' settled): the third examiner's
+ * decision, or the first two when they agree; "" while it is open. */
+function settledDecision(pair: PairView): string {
+  const by = new Map(pair.decisions.map((d) => [d.step, d]));
+  const third = by.get("INCONSISTENCE");
+  if (third) return third.decision;
+  const first = by.get("VERIFICATOR");
+  const second = by.get("REVIEWER");
+  return first && second && first.decision === second.decision && first.conclusion === second.conclusion ? second.decision : "";
+}
+
+/** The pairs of one questioned face, in the worksheet's order, with each pair's number in the whole list. */
+interface FaceGroup {
+  key: string;
+  pairs: { pair: PairView; index: number }[];
+}
+
+function groupByFace(pairs: PairView[]): FaceGroup[] {
+  const groups: FaceGroup[] = [];
+  const byKey = new Map<string, FaceGroup>();
+  pairs.forEach((pair, index) => {
+    const key = pair.questioned.featureId ?? pairKey(pair);
+    let group = byKey.get(key);
+    if (!group) {
+      group = { key, pairs: [] };
+      byKey.set(key, group);
+      groups.push(group);
+    }
+    group.pairs.push({ pair, index });
+  });
+  return groups;
+}
+
 /** One pair: the two faces side by side, what the matcher said, the decisions the viewer may see,
  * and -- when it is their step -- their own decision and notes. Blind (verification, inconsistence) shows only the
  * two images and the decision: no score, no matcher decision, nothing naming who or which case is
@@ -61,8 +95,10 @@ function PairCard({
   modality,
   material,
   canAssess,
+  canCompare,
   onDecide,
   onAssess,
+  onCompared,
 }: {
   caseId: string;
   analysisId: number;
@@ -78,12 +114,33 @@ function PairCard({
   /** The questioned face's role and suitability, when the viewer may see them. */
   material?: MaterialTrace;
   canAssess: boolean;
+  /** A coordinator, on a review's pair: it may be sent on to the case's comparison. */
+  canCompare: boolean;
+  /** Called after the pair was added to a comparison, or one was opened with it. */
+  onCompared: () => void;
   onDecide: (pair: PairView, decision: DecisionValue, notes: string, conclusion?: Conclusion) => Promise<void>;
   onAssess: (traceId: number, suitability: Suitability) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const [notes, setNotes] = useState(pair.draft?.notes ?? "");
   const [saving, setSaving] = useState(false);
+  const [comparing, setComparing] = useState(false);
+
+  // The review indicates; the comparison concludes. A pair the review did not rule out goes on to the case's
+  // comparison: the one open at its examination stage, or a new one.
+  async function compare() {
+    if (!pair.questioned.featureId || !pair.counterpart.featureId) return;
+    setComparing(true);
+    try {
+      const { added } = await addToComparison(caseId, modality, [{ featureA: pair.questioned.featureId, featureB: pair.counterpart.featureId }]);
+      toast.success(added ? t("analyses.pairsAdded", { count: 1 }) : t("analyses.comparisonOpened"));
+      onCompared();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("analyses.saveError"));
+    } finally {
+      setComparing(false);
+    }
+  }
 
   async function decide(decision: DecisionValue, conclusion?: Conclusion) {
     setSaving(true);
@@ -132,6 +189,11 @@ function PairCard({
           <Badge size="sm" color="warning">
             {t("analyses.disputed")}
           </Badge>
+        )}
+        {canCompare && settledDecision(pair) !== "NEGATIVE" && (
+          <Button size="sm" variant="outline" className="ml-auto" disabled={comparing} onClick={() => void compare()}>
+            {t("caseIdentities.addToComparison")}
+          </Button>
         )}
       </div>
 
@@ -239,7 +301,7 @@ export default function AnalysisWorkspace() {
   const { t } = useTranslation();
   const { caseId = "", analysisId = "" } = useParams<{ caseId: string; analysisId: string }>();
   const id = Number(analysisId);
-  const { user } = useCurrentUser();
+  const { user, isCoordinator } = useCurrentUser();
   const [worksheet, setWorksheet] = useState<Worksheet | null>(null);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [material, setMaterial] = useState<MaterialTrace[]>([]);
@@ -318,6 +380,11 @@ export default function AnalysisWorkspace() {
   // The first examiner records image quality while they examine, and until the report is issued.
   const canAssess = !blind && !!analysis && analysis.status === "OPEN" && firstExaminer &&
     (worksheet?.yourStep === "VERIFICATOR" || analysis.stage === "REPORT");
+  // A facial review lists every candidate of every questioned face: they are read a face at a time. The blind
+  // examiner keeps the plain list, which says nothing of how the pairs relate.
+  const facesGrouped = !blind && worksheet?.type === "FACIAL_REVIEW";
+  // The coordinator sends a review's pair on to the comparison from here (it was the case page's identities card).
+  const canCompare = facesGrouped && isCoordinator;
   const materialByFeature = new Map(material.map((m) => [m.featureId, m]));
   const showReport = !blind && !!analysis && (analysis.stage === "REPORT" || analysis.status === "CLOSED");
   // The first examiner of a fingerprint examination marks the material and lists the pairs while
@@ -401,23 +468,51 @@ export default function AnalysisWorkspace() {
               {worksheet.type === "CRIME_SCENE_EXAMINATION" ? t("analyses.noPairsScene") : t("analyses.noPairs")}
             </p>
           ) : (
-            worksheet.pairs.map((pair, index) => (
-              <PairCard
-                key={pairKey(pair)}
-                caseId={caseId}
-                analysisId={id}
-                pair={pair}
-                index={index}
-                editable={editable}
-                blind={blind}
-                comparison={worksheet.type === "FACIAL_COMPARISON"}
-                modality={taskModality(worksheet.type)}
-                material={materialByFeature.get(pair.questioned.featureId ?? "")}
-                canAssess={canAssess}
-                onDecide={onDecide}
-                onAssess={onAssess}
-              />
-            ))
+            (facesGrouped ? groupByFace(worksheet.pairs) : [{ key: "all", pairs: worksheet.pairs.map((pair, index) => ({ pair, index })) }]).map((group) => {
+              const leads = group.pairs.filter(({ pair }) => settledDecision(pair) === "POSITIVE").length;
+              const open = group.pairs.filter(({ pair }) => settledDecision(pair) === "").length;
+              return (
+                <section key={group.key} className="space-y-4">
+                  {facesGrouped && (
+                    <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 pb-2 dark:border-gray-800">
+                      <h3 className="text-base font-medium text-gray-800 dark:text-white/90">{describe(group.pairs[0].pair.questioned, t, "FACIAL")}</h3>
+                      <Badge size="sm" color="light">
+                        {t("analyses.faceGroup.candidates", { count: group.pairs.length })}
+                      </Badge>
+                      {leads > 0 && (
+                        <Badge size="sm" color="success">
+                          {t("analyses.faceGroup.leads", { count: leads })}
+                        </Badge>
+                      )}
+                      {open > 0 && (
+                        <Badge size="sm" color="warning">
+                          {t("analyses.faceGroup.open", { count: open })}
+                        </Badge>
+                      )}
+                    </div>
+                  )}
+                  {group.pairs.map(({ pair, index }) => (
+                    <PairCard
+                      key={pairKey(pair)}
+                      caseId={caseId}
+                      analysisId={id}
+                      pair={pair}
+                      index={index}
+                      editable={editable}
+                      blind={blind}
+                      comparison={worksheet.type === "FACIAL_COMPARISON"}
+                      modality={taskModality(worksheet.type)}
+                      material={materialByFeature.get(pair.questioned.featureId ?? "")}
+                      canAssess={canAssess}
+                      canCompare={canCompare}
+                      onDecide={onDecide}
+                      onAssess={onAssess}
+                      onCompared={() => void load()}
+                    />
+                  ))}
+                </section>
+              );
+            })
           )}
         </div>
       )}

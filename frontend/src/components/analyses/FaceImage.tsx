@@ -1,14 +1,12 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Modal } from "../ui/modal";
 import { ImageViewer } from "../ui/image-viewer/ImageViewer";
 import { getPairImageUrl } from "../../services/analyses";
 import type { TraceLink } from "../../services/cases";
 
-/** One side of a pair, large enough to compare faces: a face of a case (cut to its box by the
- * server) or an enrolled person's photo, loaded through the analysis by feature id, so a blind
- * examiner's page needs nothing that says whose face it is. Clicking opens a zoomable viewer with
- * brightness and contrast controls. */
+/** One side of a pair, in a viewer of its own to compare faces in: zoom, pan, brightness and contrast, each side
+ * independent of the other. It is a face of a case (cut to its box by the server) or an enrolled person's photo,
+ * loaded through the analysis by feature id, so a blind examiner's page needs nothing that says whose face it is. */
 export default function FaceImage({
   caseId,
   analysisId,
@@ -23,7 +21,6 @@ export default function FaceImage({
   const { t } = useTranslation();
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,25 +43,14 @@ export default function FaceImage({
 
   return (
     <figure className="flex flex-col gap-2">
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        disabled={!url}
-        className="flex h-64 w-full items-center justify-center overflow-hidden rounded-xl border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-white/[0.03]"
-      >
+      <div className="h-[46vh] w-full overflow-hidden rounded-xl border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-white/[0.03]">
         {url ? (
-          <img src={url} alt={label} className="h-full w-full object-contain" />
+          <ImageViewer src={url} className="h-full w-full" showToolbar showZoomIndicator showFilters draggable />
         ) : (
-          <span className="text-xs text-gray-400">{failed ? t("analyses.noImage") : t("common.loading")}</span>
+          <span className="flex h-full items-center justify-center text-xs text-gray-400">{failed ? t("analyses.noImage") : t("common.loading")}</span>
         )}
-      </button>
+      </div>
       <figcaption className="text-xs text-gray-500 dark:text-gray-400">{label}</figcaption>
-      <Modal isOpen={open} onClose={() => setOpen(false)} className="max-w-5xl m-4">
-        <div className="p-4">
-          {url && <ImageViewer src={url} className="h-[75vh]" showToolbar showZoomIndicator showFilters draggable />}
-          <p className="mt-3 text-center text-sm text-gray-500 dark:text-gray-400">{label}</p>
-        </div>
-      </Modal>
     </figure>
   );
 }
