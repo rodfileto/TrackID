@@ -375,6 +375,14 @@ export default function AnalysisWorkspace() {
         );
         return { ...ws, pairs, drafted: pairs.filter((p) => p.draft).length };
       });
+      // Deciding positive or negative says the face could be compared: the first examiner's decision records it
+      // as suitable when they had not assessed it yet. An assessment they made stands, and an inconclusive
+      // decision says nothing of the image.
+      const face = materialByFeature.get(pair.questioned.featureId ?? "");
+      if (canAssess && face?.role === "QUESTIONED" && !face.suitability && (decision === "POSITIVE" || decision === "NEGATIVE")) {
+        await assessTrace(caseId, id, face.traceId, "SUITABLE", "");
+        setMaterial((list) => list.map((m) => (m.traceId === face.traceId ? { ...m, suitability: "SUITABLE" } : m)));
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("analyses.saveError"));
     }
